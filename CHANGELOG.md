@@ -6,6 +6,9 @@ build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- "Mr. Deckard", "Dr. Bryant" and similar titles are read without the pause of a
+  sentence's end (English voices), and back/next sentence no longer stop at them
+  (also Spanish "Sr.", "Sra.", "Dra."…).
 - Each read-aloud language keeps its own speed: speeding up the Spanish voice doesn't
   change the English one. Switching language switches to that language's speed (a
   language never adjusted starts at the speed used so far).
