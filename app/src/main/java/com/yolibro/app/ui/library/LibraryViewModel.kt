@@ -39,10 +39,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         _message.value = null
     }
 
-    fun show(text: String) {
-        _message.value = text
-    }
-
     /** Adds the picked files one after another and sums up what happened. */
     fun add(uris: List<Uri>) {
         if (uris.isEmpty()) return
