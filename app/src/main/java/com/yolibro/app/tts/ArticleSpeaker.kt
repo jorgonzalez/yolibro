@@ -467,7 +467,8 @@ class ArticleSpeaker(
         for (i in first until chunks.size) {
             val mode = if (i == first) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
             val from = if (i == first) start else 0
-            engine.speak(chunks[i].substring(from), mode, null, "$run:$i:$from")
+            val text = SpeechText.forSpeech(chunks[i].substring(from), _state.value.language)
+            engine.speak(text, mode, null, "$run:$i:$from")
             // A breath between paragraphs ("p" ids are ignored by the listener).
             val silence = SpeechText.pauseAfter(chunkParagraph, i, pause)
             if (silence > 0) engine.playSilentUtterance(silence.toLong(), TextToSpeech.QUEUE_ADD, "$run:$i:p")

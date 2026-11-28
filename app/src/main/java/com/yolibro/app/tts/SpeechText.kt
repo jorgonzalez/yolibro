@@ -14,6 +14,53 @@ object SpeechText {
     private val SENTENCE_END = Regex("(?<=[.!?…»”\"])\\s+")
 
     /**
+     * Titles and similar abbreviations whose full stop doesn't end a sentence ("Mr.
+     * Deckard", "la Sra. Pérez"), in the read-aloud languages' most common forms.
+     */
+    private val TITLES = setOf(
+        "mr", "mrs", "ms", "mx", "dr", "prof", "rev", "sgt", "capt", "lt", "col", "gen", "gov",
+        "sen", "rep", "st", "mt", "messrs", "jr", "sr", "sra", "srta", "sres", "dra", "ud", "uds",
+        "mme", "mlle", "hr", "fr", "frau",
+    )
+
+    /** Whether the full stop just before [at] in [text] belongs to a title ("Mr."). */
+    private fun afterTitle(text: String, at: Int): Boolean {
+        val dot = at - 1
+        if (dot < 1 || text[dot] != '.') return false
+        var start = dot
+        while (start > 0 && text[start - 1].isLetter()) start--
+        return start < dot && text.substring(start, dot).lowercase() in TITLES
+    }
+
+    /** Where sentences end in [text]: the spaces after their final punctuation (not after a title). */
+    private fun sentenceBreaks(text: String): Sequence<IntRange> =
+        SENTENCE_END.findAll(text).map { it.range }.filterNot { afterTitle(text, it.first) }
+
+    private fun splitSentences(text: String): List<String> {
+        val out = mutableListOf<String>()
+        var start = 0
+        for (r in sentenceBreaks(text)) {
+            out += text.substring(start, r.first)
+            start = r.last + 1
+        }
+        out += text.substring(start)
+        return out
+    }
+
+    /** English titles the voice should read as words, without a sentence's pause. */
+    private val SPOKEN_TITLES =
+        Regex("\\b(Mr|Mrs|Ms|Mx|Dr|Prof|Rev|Sgt|Capt|Lt|Col|Gen|Gov|Sen|Rep|St|Mt|Messrs)\\.(?=\\s+\\p{Lu})")
+
+    /**
+     * [text] as handed to the voice in [language]: in English, the full stop after a title
+     * before a name ("Mr. Deckard") becomes a space, so the voice reads "Mister Deckard"
+     * without stopping as if a sentence ended. Same length as [text], so the offsets the
+     * engine reports still point into the text on screen.
+     */
+    fun forSpeech(text: String, language: String): String =
+        if (language.substringBefore('-') != "en") text else SPOKEN_TITLES.replace(text) { "${it.groupValues[1]} " }
+
+    /**
      * Splits paragraphs into speakable chunks of at most [maxChars] (TTS engines cap
      * the input length). Paragraphs stay whole when they fit; longer ones are split at
      * sentence ends, and as a last resort at spaces.
@@ -26,7 +73,7 @@ object SpeechText {
                 continue
             }
             val current = StringBuilder()
-            for (sentence in p.split(SENTENCE_END).flatMap { hardSplit(it, maxChars) }) {
+            for (sentence in splitSentences(p).flatMap { hardSplit(it, maxChars) }) {
                 if (current.isNotEmpty() && current.length + 1 + sentence.length > maxChars) {
                     out += current.toString()
                     current.clear()
@@ -48,8 +95,8 @@ object SpeechText {
     fun resumePoint(text: String, offset: Int, maxBack: Int = 150): Int {
         val o = offset.coerceIn(0, text.length)
         var sentenceStart = 0
-        for (m in SENTENCE_END.findAll(text)) {
-            val next = m.range.last + 1
+        for (r in sentenceBreaks(text)) {
+            val next = r.last + 1
             if (next <= o) sentenceStart = next else break
         }
         if (o - sentenceStart <= maxBack) return sentenceStart
@@ -60,7 +107,7 @@ object SpeechText {
 
     /** Where each sentence of [text] starts (always 0 first). */
     fun sentenceStarts(text: String): List<Int> =
-        listOf(0) + SENTENCE_END.findAll(text).map { it.range.last + 1 }.filter { it < text.length }
+        listOf(0) + sentenceBreaks(text).map { it.last + 1 }.filter { it < text.length }
 
     /** A place in a list of chunks: chunk index and character offset in it. */
     data class Spot(val chunk: Int, val offset: Int)

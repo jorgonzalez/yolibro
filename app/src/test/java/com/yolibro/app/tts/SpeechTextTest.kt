@@ -170,4 +170,22 @@ class SpeechTextTest {
         assertEquals(0, SpeechText.pauseAfter(chunkParagraph, 3, 800)) // after the last
         assertEquals(0, SpeechText.pauseAfter(chunkParagraph, 0, 0)) // turned off
     }
+
+    @Test
+    fun titlesDontEndSentences() {
+        val t = "Mr. Deckard came in. Dr. Bryant waited. La Sra. Pérez no."
+        assertEquals(listOf(0, 21, 40), SpeechText.sentenceStarts(t))
+        // Back from inside "Dr. Bryant waited." goes to its start, not to "Bryant".
+        assertEquals(SpeechText.Spot(0, 21), SpeechText.previousSentence(listOf(t), SpeechText.Spot(0, 35)))
+    }
+
+    @Test
+    fun englishTitlesAreSpokenWithoutAStop() {
+        val t = "Mr. Deckard met Mrs. Rosen and Dr. Who. It was late."
+        val spoken = SpeechText.forSpeech(t, "en")
+        assertEquals("Mr  Deckard met Mrs  Rosen and Dr  Who. It was late.", spoken)
+        assertEquals(t.length, spoken.length)
+        assertEquals(t, SpeechText.forSpeech(t, "es")) // other voices: unchanged
+        assertEquals("Ask the Dr. then.", SpeechText.forSpeech("Ask the Dr. then.", "en-GB")) // no name after it
+    }
 }
