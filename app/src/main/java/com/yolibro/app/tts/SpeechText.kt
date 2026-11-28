@@ -110,6 +110,16 @@ object SpeechText {
         return if (next >= 0) Spot(next, 0) else null
     }
 
+    /**
+     * The silence (ms) to leave after chunk [i]: [pauseMs] where a paragraph ends, twice
+     * that after the title (paragraph 0), none inside a paragraph or after the last chunk.
+     */
+    fun pauseAfter(chunkParagraph: IntArray, i: Int, pauseMs: Int): Int {
+        if (pauseMs <= 0 || i + 1 >= chunkParagraph.size) return 0
+        if (chunkParagraph[i + 1] == chunkParagraph[i]) return 0
+        return if (chunkParagraph[i] == 0) pauseMs * 2 else pauseMs
+    }
+
     private fun hardSplit(s: String, max: Int): List<String> {
         if (s.length <= max) return listOf(s)
         val parts = mutableListOf<String>()

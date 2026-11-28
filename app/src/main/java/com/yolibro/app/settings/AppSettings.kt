@@ -25,6 +25,20 @@ class AppSettings(context: Context) {
         prefs.edit().putInt(KEY_TEXT_ZOOM, value).apply()
     }
 
+    private val _paragraphPause = MutableStateFlow(
+        prefs.getInt(KEY_PARAGRAPH_PAUSE, ParagraphPause.DEFAULT).takeIf { it in ParagraphPause.CHOICES }
+            ?: ParagraphPause.DEFAULT
+    )
+
+    /** Silence between paragraphs when reading aloud, in ms ([ParagraphPause.CHOICES]). */
+    val paragraphPause: StateFlow<Int> = _paragraphPause.asStateFlow()
+
+    fun setParagraphPause(ms: Int) {
+        if (ms !in ParagraphPause.CHOICES || ms == _paragraphPause.value) return
+        _paragraphPause.value = ms
+        prefs.edit().putInt(KEY_PARAGRAPH_PAUSE, ms).apply()
+    }
+
     private val _ttsLanguages = MutableStateFlow(
         prefs.getStringSet(KEY_TTS_LANGUAGES, null)
             ?.filter { TtsLanguages.byId(it) != null }?.toSet()
@@ -49,6 +63,21 @@ class AppSettings(context: Context) {
         const val PREFS = "settings"
         const val KEY_TEXT_ZOOM = "text_zoom"
         const val KEY_TTS_LANGUAGES = "tts_languages"
+        const val KEY_PARAGRAPH_PAUSE = "paragraph_pause_ms"
+    }
+}
+
+/** Pauses between paragraphs offered in Options, in ms, with their names. */
+object ParagraphPause {
+    val CHOICES = listOf(0, 400, 800, 1200, 1800)
+    const val DEFAULT = 800
+
+    fun label(ms: Int): String = when (ms) {
+        0 -> "None"
+        400 -> "Short"
+        800 -> "Medium"
+        1200 -> "Long"
+        else -> "Very long"
     }
 }
 

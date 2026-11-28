@@ -27,7 +27,13 @@ class YoLibroApp : Application() {
     val settings: AppSettings by lazy { AppSettings(this) }
 
     /** One reader for the whole app, so listening survives moving between screens. */
-    val speaker: ArticleSpeaker by lazy { ArticleSpeaker(this) { settings.ttsLanguages.value } }
+    val speaker: ArticleSpeaker by lazy {
+        ArticleSpeaker(
+            this,
+            enabledLanguages = { settings.ttsLanguages.value },
+            paragraphPauseMs = { settings.paragraphPause.value },
+        )
+    }
 
     /** Reads books aloud, chapter after chapter, saving the place as it goes. */
     val bookPlayer: BookPlayer by lazy { BookPlayer(speaker, database, bookFiles, appScope) }
