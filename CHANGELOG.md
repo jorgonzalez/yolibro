@@ -6,6 +6,9 @@ build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Note markers such as "text[1]" or a superscript ¹ are no longer read aloud (they stay on
+  the page and can still be tapped to open the note). Options › Notes › Read note
+  numbers turns them back on.
 - Progress bar: above the reader's bottom controls and in the lock-screen player, with
   an estimate of the time left while listening; tap or drag it to move reading there.
   Options › Progress bar: Chapter (default) or Book.

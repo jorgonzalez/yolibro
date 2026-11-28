@@ -76,18 +76,49 @@ object Html {
      */
     fun toParagraphs(html: String): List<String> = readable(html).paragraphs
 
-    /** See [Readable]; paragraphs are numbered from [firstIndex]. */
-    fun readable(html: String, firstIndex: Int = 0): Readable {
+    /** What a note marker says: "1", "[12]", "(3)", "*", "†", "iv". */
+    private val NOTE_MARK = Regex("^\\s*[\\[(]?\\s*(\\d{1,4}|[*†‡§¶]{1,3}|[ivxlc]{1,6})\\s*[\\])]?\\s*$", RegexOption.IGNORE_CASE)
+
+    /** Note markers written into the text itself: "[12]", superscript digits. */
+    private val INLINE_NOTE = Regex("\\s*\\[\\d{1,4}\\]|[⁰¹²³⁴⁵⁶⁷⁸⁹]+")
+
+    /**
+     * Note references in [root]: links marked as such (EPUB `noteref`, `doc-noteref`),
+     * links to a #fragment whose text is a marker ("[1]", "2", "*"), and superscript
+     * markers. They stay on screen; [readable] can leave them out of what is read.
+     */
+    internal fun noteRefs(root: Element): Set<Element> {
+        val out = HashSet<Element>()
+        for (a in root.getElementsByTag("a")) {
+            val type = a.attr("epub:type") + " " + a.attr("role")
+            val marked = "noteref" in type
+            val toFragment = '#' in a.attr("href")
+            if (marked || (toFragment && NOTE_MARK.matches(a.text()))) out += a
+        }
+        for (sup in root.getElementsByTag("sup")) {
+            if (NOTE_MARK.matches(sup.text())) out += sup
+        }
+        return out
+    }
+
+    /**
+     * See [Readable]; paragraphs are numbered from [firstIndex]. With [skipNoteRefs], note
+     * markers ([noteRefs], and "[12]" written in the text) are left out of the paragraphs
+     * read aloud; the HTML still shows them.
+     */
+    fun readable(html: String, firstIndex: Int = 0, skipNoteRefs: Boolean = false): Readable {
         val body = Jsoup.parseBodyFragment(html).body()
         removeScripts(body)
         val skipped = body.select(SKIPPED).toHashSet()
+        if (skipNoteRefs) skipped += noteRefs(body)
         val paragraphs = mutableListOf<String>()
         val current = StringBuilder()
         // The element on screen that holds the paragraph being collected.
         var holder: Element? = null
 
         fun endParagraph() {
-            val text = WHITESPACE.replace(current, " ").trim()
+            val raw = if (skipNoteRefs) INLINE_NOTE.replace(current, "") else current
+            val text = WHITESPACE.replace(raw, " ").trim()
             if (text.isNotEmpty()) {
                 val index = (firstIndex + paragraphs.size).toString()
                 holder?.let { h ->

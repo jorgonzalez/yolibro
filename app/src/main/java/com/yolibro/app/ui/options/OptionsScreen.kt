@@ -92,6 +92,8 @@ fun OptionsScreen(
     onSetParagraphPause: (Int) -> Unit,
     progressScope: ProgressScope,
     onSetProgressScope: (ProgressScope) -> Unit,
+    readNoteRefs: Boolean,
+    onSetReadNoteRefs: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -193,6 +195,27 @@ fun OptionsScreen(
                         label = { Text(ParagraphPause.label(ms), maxLines = 1, style = MaterialTheme.typography.labelSmall) },
                     )
                 }
+            }
+
+            HorizontalDivider(Modifier.padding(top = 16.dp))
+            SectionTitle("Notes")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = readNoteRefs, role = Role.Switch, onValueChange = onSetReadNoteRefs)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Read note numbers", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "When off, markers like [1] or ¹ that point to notes are skipped when reading " +
+                            "aloud. They stay on the page, and you can still tap them to open the note.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = readNoteRefs, onCheckedChange = null, modifier = Modifier.padding(start = 16.dp))
             }
 
             HorizontalDivider(Modifier.padding(top = 16.dp))

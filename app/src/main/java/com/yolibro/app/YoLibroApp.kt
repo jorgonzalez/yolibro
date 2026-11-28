@@ -36,7 +36,9 @@ class YoLibroApp : Application() {
     }
 
     /** Reads books aloud, chapter after chapter, saving the place as it goes. */
-    val bookPlayer: BookPlayer by lazy { BookPlayer(speaker, database, bookFiles, appScope) }
+    val bookPlayer: BookPlayer by lazy {
+        BookPlayer(speaker, database, bookFiles, appScope, skipNoteRefs = { !settings.readNoteRefs.value })
+    }
 
     /** For short jobs that must finish even if the screen that started them closes. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
