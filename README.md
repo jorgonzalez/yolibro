@@ -7,6 +7,15 @@ screen, and reading that carries on with the screen off.
 It is built on the read-aloud and reader code of
 [yoreader](https://github.com/jorgonzalez/yoreader), an RSS reader by the same author.
 
+## Download
+
+**[yolibro-0.1.0.apk](https://github.com/jorgonzalez/yolibro/raw/main/releases/yolibro-0.1.0.apk)**
+(Android 8.0 or newer). Open it on the phone and allow installing from that source
+when asked. What's in each version: [CHANGELOG.md](CHANGELOG.md). All versions are
+in [releases/](releases/).
+
+SHA-256 of yolibro-0.1.0.apk: `91217c8f739040bec6fa1cb2edec2a8db4a0962536516643d144f4635832ce26`
+
 ## Current state
 
 This is in version 0.1.0, the first release:
