@@ -63,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import com.yolibro.app.BuildConfig
 import com.yolibro.app.settings.ParagraphPause
+import com.yolibro.app.tts.ProgressScope
 import com.yolibro.app.settings.TextZoom
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -89,6 +90,8 @@ fun OptionsScreen(
     onSetLanguage: (id: String, on: Boolean) -> Unit,
     paragraphPause: Int,
     onSetParagraphPause: (Int) -> Unit,
+    progressScope: ProgressScope,
+    onSetProgressScope: (ProgressScope) -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -188,6 +191,31 @@ fun OptionsScreen(
                         shape = SegmentedButtonDefaults.itemShape(i, ParagraphPause.CHOICES.size),
                         icon = {},
                         label = { Text(ParagraphPause.label(ms), maxLines = 1, style = MaterialTheme.typography.labelSmall) },
+                    )
+                }
+            }
+
+            HorizontalDivider(Modifier.padding(top = 16.dp))
+            SectionTitle("Progress bar")
+            Text(
+                "What the progress bar above the read-aloud controls and on the lock screen measures. " +
+                    "While listening, it shows the time left and can be dragged to move.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            )
+            SingleChoiceSegmentedButtonRow(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            ) {
+                ProgressScope.entries.forEachIndexed { i, scope ->
+                    SegmentedButton(
+                        selected = scope == progressScope,
+                        onClick = { onSetProgressScope(scope) },
+                        shape = SegmentedButtonDefaults.itemShape(i, ProgressScope.entries.size),
+                        icon = {},
+                        label = { Text(if (scope == ProgressScope.CHAPTER) "Chapter" else "Book") },
                     )
                 }
             }

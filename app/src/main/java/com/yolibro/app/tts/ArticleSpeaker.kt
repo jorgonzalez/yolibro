@@ -49,6 +49,9 @@ class ArticleSpeaker(
         val paragraphProgress: Float = 0f,
         /** Character in that paragraph where the word being spoken starts. */
         val paragraphOffset: Int = 0,
+        /** Characters read so far in this text (title and paragraphs), and in all. */
+        val charsDone: Int = 0,
+        val charsTotal: Int = 0,
         /** Which version of the text is being read (e.g. "cleaned" or "feed"), as given to [play]. */
         val contentKey: String? = null,
     ) {
@@ -90,6 +93,8 @@ class ArticleSpeaker(
     private var chunkParagraph = IntArray(0)
     private var chunkStart = IntArray(0)
     private var paragraphLength = IntArray(0)
+    /** Where each chunk starts, counting characters through the whole text. */
+    private var chunkCharStart = IntArray(0)
     /**
      * Character offset, within the chunk being read, of the word being spoken (from
      * onRangeStart). Lets a speed change or pause continue near where the listener is,
@@ -149,6 +154,7 @@ class ArticleSpeaker(
         chunkParagraph = pieces.map { it.first }.toIntArray()
         chunkStart = pieces.map { it.second }.toIntArray()
         paragraphLength = all.map { it.length.coerceAtLeast(1) }.toIntArray()
+        chunkCharStart = text.runningFold(0) { acc, c -> acc + c.length }.dropLast(1).toIntArray()
         this.sourceKey = sourceKey
         // A language the user picked for this source wins over detection; then the
         // detected one, the phone's own language, and else the first one turned on.
@@ -175,7 +181,7 @@ class ArticleSpeaker(
             State(
                 status = Status.PREPARING, articleId = articleId, title = displayTitle ?: title,
                 position = first, total = text.size, pageUrl = pageUrl, language = lang,
-                contentKey = contentKey, subtitle = subtitle,
+                contentKey = contentKey, subtitle = subtitle, charsTotal = text.sumOf { it.length },
             ),
             first, from,
         )
@@ -244,6 +250,18 @@ class ArticleSpeaker(
             tts?.stop()
             finished()
         }
+    }
+
+    /**
+     * Moves reading to character [chars] of this text (a progress bar was dragged), from
+     * the start of the sentence there.
+     */
+    fun seekToChar(chars: Int) {
+        val s = _state.value
+        if (!s.isActive || chunks.isEmpty()) return
+        val i = chunkCharStart.indexOfLast { it <= chars }.coerceAtLeast(0)
+        val local = (chars - chunkCharStart[i]).coerceIn(0, chunks[i].length)
+        jumpTo(SpeechText.Spot(i, SpeechText.resumePoint(chunks[i], local)))
     }
 
     /** Reading moves to [spot]: speaking from there, or (paused) ready to resume there. */
@@ -481,7 +499,10 @@ class ArticleSpeaker(
         val paragraph = chunkParagraph.getOrElse(index) { 0 }
         val inParagraph = chunkStart.getOrElse(index) { 0 } + offset
         val progress = (inParagraph.toFloat() / paragraphLength.getOrElse(paragraph) { 1 }).coerceIn(0f, 1f)
-        return s.copy(position = index, paragraph = paragraph, paragraphProgress = progress, paragraphOffset = inParagraph)
+        return s.copy(
+            position = index, paragraph = paragraph, paragraphProgress = progress, paragraphOffset = inParagraph,
+            charsDone = chunkCharStart.getOrElse(index) { 0 } + offset,
+        )
     }
 
     private fun fail(message: String) {

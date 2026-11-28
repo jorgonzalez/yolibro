@@ -6,6 +6,9 @@ build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Progress bar: above the reader's bottom controls and in the lock-screen player, with
+  an estimate of the time left while listening; tap or drag it to move reading there.
+  Options › Progress bar: Chapter (default) or Book.
 - Lock screen and notification panel: besides play/pause and back/next sentence, the
   player now has back a paragraph « and next paragraph ».
 - "Mr. Deckard", "Dr. Bryant" and similar titles are read without the pause of a

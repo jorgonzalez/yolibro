@@ -36,6 +36,83 @@ class BookPlayer(
 
         /** Numbered paragraphs (title included) of each chapter read, for progress. */
         val paragraphCounts = HashMap<Int, Int>()
+
+        /**
+         * Length of each paragraph (title first) of every chapter, by chapter index; empty
+         * for chapters not read in order. Measured once in the background, for the
+         * book-wide progress bar; null until then.
+         */
+        @Volatile var paragraphLengths: Array<IntArray>? = null
+    }
+
+    /** Measures every chapter of [o] once (for whole-book progress and seeking). */
+    private fun measure(o: Open) {
+        if (o.paragraphLengths != null) return
+        scope.launch(Dispatchers.Default) {
+            val order = o.reader.book.readingOrder.map { it.index }.toSet()
+            o.paragraphLengths = Array(o.reader.book.chapters.size) { i ->
+                if (i !in order) return@Array IntArray(0)
+                try {
+                    val c = o.reader.book.chapters[i]
+                    val title = c.title.orEmpty()
+                    val r = ArticleHtml.readable(o.reader.chapterBody(i), title)
+                    (listOf(title) + r.paragraphs).map { it.length }.toIntArray()
+                } catch (e: Exception) {
+                    IntArray(0)
+                }
+            }
+        }
+    }
+
+    /**
+     * How far reading has got, in characters, [within] the chapter being read, or
+     * the whole book once measured); null when no book is being read.
+     */
+    fun progress(within: ProgressScope): TextProgress? {
+        val s = speaker.state.value
+        if (!s.isActive) return null
+        if (within == ProgressScope.CHAPTER) return TextProgress(s.charsDone, s.charsTotal)
+        val o = synchronized(lock) { open }?.takeIf { it.bookId == s.articleId } ?: return null
+        val lengths = o.paragraphLengths ?: return TextProgress(s.charsDone, s.charsTotal)
+        val chapter = s.contentKey?.toIntOrNull() ?: return null
+        val before = (0 until chapter).sumOf { lengths[it].sum() }
+        return TextProgress(before + s.charsDone, lengths.sumOf { it.sum() })
+    }
+
+    /** Moves reading to character [chars] [within] the chapter or book (a progress bar was dragged). */
+    fun seekTo(within: ProgressScope, chars: Int) {
+        val s = speaker.state.value
+        if (!s.isActive) return
+        val current = s.contentKey?.toIntOrNull() ?: return
+        val o = synchronized(lock) { open }?.takeIf { it.bookId == s.articleId }
+        val lengths = o?.paragraphLengths
+        if (within == ProgressScope.CHAPTER || o == null || lengths == null) {
+            speaker.seekToChar(chars)
+            return
+        }
+        // Which chapter holds that character, and where in it.
+        var left = chars.coerceAtLeast(0)
+        var chapter = current
+        for (i in lengths.indices) {
+            val len = lengths[i].sum()
+            if (len == 0) continue
+            chapter = i
+            if (left < len) break
+            left -= len
+        }
+        if (chapter == current) {
+            speaker.seekToChar(left)
+            return
+        }
+        var paragraph = 0
+        for (len in lengths[chapter]) {
+            if (left < len) break
+            left -= len
+            paragraph++
+        }
+        val id = o.bookId
+        val at = paragraph.coerceAtMost(lengths[chapter].lastIndex)
+        scope.launch { play(id, chapter, at, if (at == paragraph) left else 0) }
     }
 
     /** "Stop after X chapters or Y minutes"; turned off when reading stops. */
@@ -89,6 +166,7 @@ class BookPlayer(
             }
         }
         withContext(Dispatchers.Default) { speak(o, chapter, paragraph, offset) }
+        measure(o)
     }
 
     /** Reads [chapter] of [o] from [paragraph]/[offset]; false if it has nothing to read. */
