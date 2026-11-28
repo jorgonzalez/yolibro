@@ -9,7 +9,7 @@ It is built on the read-aloud and reader code of
 
 ## Current state
 
-Early work, not yet released. What works so far:
+This is in version 0.1.0, the first release:
 
 - Options: book text size (with a live preview) and the read-aloud languages
   (15 languages, as the phone's voices allow).
@@ -29,7 +29,7 @@ Early work, not yet released. What works so far:
   a sentence / next sentence, pause and stop, also from the lock screen.
 - Sleep timer: stop after this chapter, 2, 3 or 5 chapters, or 10 minutes to 1½ hours.
 
-Coming next: fixes from testing with real books, and a first release.
+Coming next: fixes from reading real books.
 
 Only DRM-free EPUB files are supported.
 
