@@ -26,7 +26,10 @@ fun YoLibroRoot() {
 
     NavHost(navController = navController, startDestination = ROUTE_LIBRARY) {
         composable(ROUTE_LIBRARY) {
-            LibraryScreen(onOpenOptions = { navController.navigate(ROUTE_OPTIONS) })
+            LibraryScreen(
+                onOpenBook = null, // the reader comes in the next stage
+                onOpenOptions = { navController.navigate(ROUTE_OPTIONS) },
+            )
         }
 
         composable(ROUTE_OPTIONS) {

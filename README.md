@@ -15,9 +15,12 @@ Early work, not yet released. What works so far:
   (15 languages, as the phone's voices allow).
 - Reading EPUB 2 and EPUB 3 files (`epub/EpubReader`): details, cover, chapters in
   reading order, table of contents (EPUB 3 nav or EPUB 2 NCX); DRM-protected books
-  are refused. Not wired to any screen yet.
+  are refused.
+- Library: add EPUB files (several at once) from the phone, Drive or any storage app;
+  the app keeps its own copy and lists each book with cover, author and progress,
+  most recently read first. Duplicates are detected; a long press removes a book.
 
-Coming next, in order: the library, the reader, reading aloud
+Coming next, in order: the reader, reading aloud
 through chapters, and remembering each book's position.
 
 Only DRM-free EPUB files are supported.

@@ -1,0 +1,25 @@
+package com.yolibro.app.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface BookDao {
+    /** Most recently read first, then most recently added. */
+    @Query("SELECT * FROM books ORDER BY COALESCE(lastOpenedAt, 0) DESC, addedAt DESC")
+    fun all(): Flow<List<Book>>
+
+    @Query("SELECT * FROM books WHERE id = :id")
+    suspend fun byId(id: Long): Book?
+
+    @Query("SELECT * FROM books WHERE sha256 = :sha256")
+    suspend fun bySha256(sha256: String): Book?
+
+    @Insert
+    suspend fun insert(book: Book): Long
+
+    @Query("DELETE FROM books WHERE id = :id")
+    suspend fun delete(id: Long)
+}
