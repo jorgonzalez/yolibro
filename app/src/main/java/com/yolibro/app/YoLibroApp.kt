@@ -1,6 +1,9 @@
 package com.yolibro.app
 
 import android.app.Application
+import com.yolibro.app.data.AppDatabase
+import com.yolibro.app.data.BookFiles
+import com.yolibro.app.data.Library
 import com.yolibro.app.settings.AppSettings
 import com.yolibro.app.tts.ArticleSpeaker
 import com.yolibro.app.tts.ReadAloudService
@@ -12,6 +15,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class YoLibroApp : Application() {
+    val database: AppDatabase by lazy { AppDatabase.build(this) }
+
+    /** The app's copies of book files and covers. */
+    val bookFiles: BookFiles by lazy { BookFiles(filesDir) }
+
+    val library: Library by lazy { Library(database.books(), bookFiles) }
+
     /** Choices from the Options screen. */
     val settings: AppSettings by lazy { AppSettings(this) }
 
