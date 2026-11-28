@@ -35,3 +35,7 @@ build records its commit id; both show under About in Options.
   what's playing at the bottom, with its controls; tap it to go back to the book.
 - The place reached while listening is saved as you go (also if the app is closed),
   so the book and the next Listen continue from that sentence.
+- Sleep timer: the moon button in the read-aloud controls stops reading at the end of
+  this chapter, after 2, 3 or 5 chapters, or after 10 minutes to 1½ hours; it shows
+  what's left. When it stops after a number of chapters, the next Listen starts the
+  following chapter; after minutes, it continues from the sentence where it stopped.

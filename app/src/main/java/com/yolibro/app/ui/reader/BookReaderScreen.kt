@@ -29,6 +29,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.delay
+import com.yolibro.app.tts.SleepTimer
+import androidx.compose.runtime.produceState
 import com.yolibro.app.tts.TtsLanguages
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.SnackbarHostState
@@ -74,6 +77,15 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
         readingHere = listening && speech.contentKey == state.chapter.toString() && !state.loading,
         pageKey = state.html,
     )
+    val timer by vm.sleepTimer.collectAsStateWithLifecycle()
+    // What's left on the timer, updated every few seconds for a minutes timer.
+    val timerLabel by produceState<String?>(null, timer) {
+        while (true) {
+            value = SleepTimer.label(timer, vm.sleepTimerRemaining())
+            if (timer !is SleepTimer.Setting.Until) break
+            delay(5_000)
+        }
+    }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(speech.error) {
         speech.error?.let {
@@ -143,6 +155,10 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
                     onPlayPause = vm::playPause,
                     onNextSentence = vm::nextSentence,
                     onStop = vm::stopReading,
+                    timerLabel = timerLabel,
+                    onStopAfterChapters = vm::stopAfterChapters,
+                    onStopAfterMinutes = vm::stopAfterMinutes,
+                    onCancelTimer = vm::cancelSleepTimer,
                 )
             } else if (state.error == null && state.chapterCount > 0) {
                 BottomAppBar {
