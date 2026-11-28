@@ -39,3 +39,7 @@ build records its commit id; both show under About in Options.
   this chapter, after 2, 3 or 5 chapters, or after 10 minutes to 1½ hours; it shows
   what's left. When it stops after a number of chapters, the next Listen starts the
   following chapter; after minutes, it continues from the sentence where it stopped.
+- Sleep timer: the moon button in the read-aloud controls stops reading at the end of
+  this chapter, after 2, 3 or 5 chapters, or after 10 minutes to 1½ hours; it shows
+  what's left. When it stops after a number of chapters, the next Listen starts the
+  following chapter; after minutes, it continues from the sentence where it stopped.

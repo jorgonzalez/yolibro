@@ -28,6 +28,7 @@ Early work, not yet released. What works so far:
   screen, chapter after chapter, also with the screen off; voice language, speed, back
   a sentence / next sentence, pause and stop, also from the lock screen.
 - Sleep timer: stop after this chapter, 2, 3 or 5 chapters, or 10 minutes to 1½ hours.
+- Sleep timer: stop after this chapter, 2, 3 or 5 chapters, or 10 minutes to 1½ hours.
 
 Coming next: fixes from testing with real books, and a first release.
 
