@@ -31,4 +31,7 @@ data class Book(
     val paragraph: Int = 0,
     val charOffset: Int = 0,
     val progress: Float = 0f,
+    /** The one bookmark: chapter and the paragraph at the top of the bookmarked page; null when none. */
+    val bookmarkChapter: Int? = null,
+    val bookmarkParagraph: Int? = null,
 )

@@ -201,7 +201,7 @@ internal fun ArticleWebView(
 }
 
 /** How often the reading place is checked while a book is on screen. */
-private const val TOP_POLL_MS = 1_500L
+private const val TOP_POLL_MS = 700L
 
 /** Link clicks this soon after a double tap belong to it, not to the link. */
 private const val LINK_AFTER_DOUBLE_TAP_MS = 600L

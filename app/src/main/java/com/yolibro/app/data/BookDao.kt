@@ -26,6 +26,10 @@ interface BookDao {
     )
     suspend fun savePosition(id: Long, chapter: Int, paragraph: Int, charOffset: Int, progress: Float)
 
+    /** Sets the book's only bookmark (nulls remove it). */
+    @Query("UPDATE books SET bookmarkChapter = :chapter, bookmarkParagraph = :paragraph WHERE id = :id")
+    suspend fun setBookmark(id: Long, chapter: Int?, paragraph: Int?)
+
     @Insert
     suspend fun insert(book: Book): Long
 

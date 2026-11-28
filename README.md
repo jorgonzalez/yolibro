@@ -38,6 +38,7 @@ This is in version 0.1.0, the first release:
   a sentence / next sentence, back a paragraph / next paragraph, pause and stop (also
   from the lock screen); tap a paragraph to read from it.
 - A pause between paragraphs when reading aloud, adjustable in Options.
+- One bookmark per book: fold the page's top-right corner; Go to bookmark in Contents.
 - Sleep timer: stop after this chapter, 2, 3 or 5 chapters, or 10 minutes to 1½ hours.
 
 Coming next: fixes from reading real books.
