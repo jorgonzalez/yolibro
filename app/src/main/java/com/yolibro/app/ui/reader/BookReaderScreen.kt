@@ -128,6 +128,7 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
                         val target = BookUrls.target(url)
                         if (target != null) vm.goTo(target.path, target.fragment) else openExternal(context, url)
                     },
+                    onTopParagraph = vm::onTopParagraph,
                     resources = { request ->
                         // The page itself (a data: URL) and inline data load as usual.
                         val scheme = request.url.scheme

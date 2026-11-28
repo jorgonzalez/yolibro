@@ -22,9 +22,11 @@ Early work, not yet released. What works so far:
 - Reader: one chapter at a time in the app's dark style and chosen text size, with the
   book's images; contents (chapters and sections), previous/next chapter, links inside
   the book with Back to return, web links in the browser. Pages never go online.
+- Each book remembers its place (chapter and paragraph at the top of the screen) and
+  reopens there; the library shows each book's progress.
 
 Coming next, in order: reading aloud
-through chapters, and remembering each book's position.
+through chapters.
 
 Only DRM-free EPUB files are supported.
 

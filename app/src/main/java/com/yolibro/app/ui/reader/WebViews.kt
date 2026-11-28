@@ -15,6 +15,11 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.delay
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -57,6 +62,12 @@ internal fun ArticleWebView(
     onDoubleTap: (() -> Unit)? = null,
     /** Answers the page's requests (images of a book); null lets the WebView load them. */
     resources: ((WebResourceRequest) -> WebResourceResponse?)? = null,
+    /**
+     * Told the paragraph at the top of the screen (see [ArticleHtml.TOP_FUNCTION]) when it
+     * every [TOP_POLL_MS] while the screen is in use; also once when
+     * the screen is left.
+     */
+    onTopParagraph: ((Int) -> Unit)? = null,
 ) {
     val linkHandler by rememberUpdatedState(onLinkClick)
     val resourceHandler by rememberUpdatedState(resources)
@@ -67,9 +78,40 @@ internal fun ArticleWebView(
     val context = LocalContext.current
     val appSettings = remember(context) { (context.applicationContext as YoLibroApp).settings }
     val textZoom by appSettings.textZoom.collectAsStateWithLifecycle()
+    val viewRef = remember { arrayOfNulls<WebView>(1) }
+    val topHandler by rememberUpdatedState(onTopParagraph)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    if (onTopParagraph != null) {
+        LaunchedEffect(Unit) {
+            // Reported every time; the receiver ignores repeats (a new page can repeat a number).
+            fun check() {
+                val view = viewRef[0] ?: return
+                if (!js.loaded) return
+                view.evaluateJavascript("${ArticleHtml.TOP_FUNCTION}()") { result ->
+                    val n = result?.trim('"')?.toIntOrNull() ?: return@evaluateJavascript
+                    if (n >= 0 && js.loaded) topHandler?.invoke(n)
+                }
+            }
+            try {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    try {
+                        while (true) {
+                            delay(TOP_POLL_MS)
+                            check()
+                        }
+                    } finally {
+                        check() // leaving the screen (or the app): one last look
+                    }
+                }
+            } finally {
+                check()
+            }
+        }
+    }
     AndroidView(
         factory = { ctx ->
             WebView(ctx).apply {
+                viewRef[0] = this
                 setBackgroundColor(Background.toArgb())
                 settings.javaScriptEnabled = true
                 settings.allowFileAccess = false
@@ -150,10 +192,16 @@ internal fun ArticleWebView(
             } ?: "${ArticleHtml.READ_FUNCTION}(-1, 0, false)"
             js.apply(view)
         },
-        onRelease = { it.destroy() },
+        onRelease = {
+            viewRef[0] = null
+            it.destroy()
+        },
         modifier = Modifier.fillMaxSize(),
     )
 }
+
+/** How often the reading place is checked while a book is on screen. */
+private const val TOP_POLL_MS = 1_500L
 
 /** Link clicks this soon after a double tap belong to it, not to the link. */
 private const val LINK_AFTER_DOUBLE_TAP_MS = 600L

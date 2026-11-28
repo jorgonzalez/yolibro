@@ -21,6 +21,17 @@ class BookNavigation(private val book: EpubBook) {
 
     val count: Int get() = order.size
 
+    /**
+     * How far through the book (0..1) paragraph [paragraph] of chapter [index] is, the
+     * chapter having [paragraphs] paragraphs (numbered from 0); [paragraph] >= [paragraphs]
+     * means the end of the chapter. Each chapter read in order counts the same.
+     */
+    fun progress(index: Int, paragraph: Int, paragraphs: Int): Float {
+        if (count == 0) return 0f
+        val within = if (paragraphs <= 0) 0f else (paragraph.toFloat() / paragraphs).coerceIn(0f, 1f)
+        return ((number(index) - 1 + within) / count).coerceIn(0f, 1f)
+    }
+
     /** Spine index of the chapter in file [path]; null if the book has no such chapter. */
     fun indexOf(path: String): Int? = byPath[path]?.index
 

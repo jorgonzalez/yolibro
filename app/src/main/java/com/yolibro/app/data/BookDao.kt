@@ -20,6 +20,12 @@ interface BookDao {
     @Query("UPDATE books SET lastOpenedAt = :at WHERE id = :id")
     suspend fun markOpened(id: Long, at: Long)
 
+    @Query(
+        "UPDATE books SET chapterIndex = :chapter, paragraph = :paragraph, charOffset = :charOffset, " +
+            "progress = :progress WHERE id = :id",
+    )
+    suspend fun savePosition(id: Long, chapter: Int, paragraph: Int, charOffset: Int, progress: Float)
+
     @Insert
     suspend fun insert(book: Book): Long
 

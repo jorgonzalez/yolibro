@@ -61,8 +61,17 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
     private var book: EpubBook? = null
     private var loadJob: Job? = null
 
-    /** Chapters left by following a link or a contents entry, most recent last. */
-    private val history = ArrayDeque<Int>()
+    /** Places (chapter, paragraph) left by following a link or a contents entry, most recent last. */
+    private val history = ArrayDeque<Pair<Int, Int>>()
+
+    /** Paragraph at the top of the screen in the chapter shown (0 = its title). */
+    private var paragraph = 0
+
+    /** Numbered paragraphs in the chapter shown, title included. */
+    private var paragraphCount = 0
+
+    /** False from a chapter change until its page is ready: reports until then are about the old page. */
+    private var pageReady = false
 
     init {
         viewModelScope.launch {
@@ -80,8 +89,8 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
                     it.copy(bookTitle = row.title, chapterCount = nav!!.count, toc = opened.book.toc)
                 }
                 app.database.books().markOpened(bookId, System.currentTimeMillis())
-                val start = row.chapterIndex.takeIf { it in opened.book.chapters.indices } ?: nav!!.first
-                show(start)
+                val saved = row.chapterIndex.takeIf { it in opened.book.chapters.indices }
+                if (saved != null) show(saved, paragraph = row.paragraph) else show(nav!!.first)
             } catch (e: EpubException) {
                 _state.update { it.copy(loading = false, error = e.message) }
             } catch (e: Exception) {
@@ -98,24 +107,49 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
     fun goTo(path: String, fragment: String?) {
         val index = nav?.indexOf(path) ?: return
         if (index != state.value.chapter) {
-            history.addLast(state.value.chapter)
+            history.addLast(state.value.chapter to paragraph)
             if (history.size > MAX_HISTORY) history.removeFirst()
         }
         show(index, fragment)
     }
 
     fun back() {
-        val index = history.removeLastOrNull() ?: return
-        show(index)
+        val (index, at) = history.removeLastOrNull() ?: return
+        show(index, paragraph = at)
     }
 
-    /** Shows chapter [index] (a spine position), scrolled to [fragment] if given. */
-    fun show(index: Int, fragment: String? = null) {
+    /** The paragraph now at the top of the screen ([ArticleHtml.AT_END]: scrolled to the end). */
+    fun onTopParagraph(top: Int) {
+        if (!pageReady) return
+        val at = if (top >= ArticleHtml.AT_END) paragraphCount else top
+        if (at == paragraph) return
+        paragraph = at
+        savePosition()
+    }
+
+    /** Saves where reading is, in the app's scope so it finishes even as the reader closes. */
+    private fun savePosition() {
+        val n = nav ?: return
+        val chapter = state.value.chapter
+        val at = paragraph
+        val progress = n.progress(chapter, at, paragraphCount)
+        app.appScope.launch {
+            app.database.books().savePosition(bookId, chapter, at, 0, progress)
+        }
+    }
+
+    /**
+     * Shows chapter [index] (a spine position), scrolled to [fragment] if given, or else
+     * with [paragraph] at the top.
+     */
+    fun show(index: Int, fragment: String? = null, paragraph: Int = 0) {
         val r = reader ?: return
         val b = book ?: return
         val n = nav ?: return
         val chapter = b.chapters.getOrNull(index) ?: return
         loadJob?.cancel()
+        pageReady = false
+        this.paragraph = paragraph
         _state.update {
             it.copy(
                 loading = true,
@@ -129,17 +163,17 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
             )
         }
         loadJob = viewModelScope.launch {
-            val html = withContext(Dispatchers.Default) {
+            val (html, count) = withContext(Dispatchers.Default) {
                 val body = withContext(Dispatchers.IO) { r.chapterBody(index) }
+                val title = chapter.title.orEmpty()
+                val readable = ArticleHtml.readable(body, title)
                 val meta = listOf(b.title, "${n.number(index)} of ${n.count}")
-                ArticleHtml.build(
-                    title = chapter.title.orEmpty(),
-                    meta = meta,
-                    bodyHtml = body,
-                    language = b.language,
-                    scrollTo = fragment,
-                )
+                ArticleHtml.build(title, meta, readable, b.language, scrollTo = fragment, paragraph = paragraph) to
+                    readable.paragraphs.size + 1
             }
+            paragraphCount = count
+            pageReady = true
+            savePosition()
             _state.update { it.copy(loading = false, html = html, baseUrl = BookUrls.of(chapter.path)) }
         }
     }
