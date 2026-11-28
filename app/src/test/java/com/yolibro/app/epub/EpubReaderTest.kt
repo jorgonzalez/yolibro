@@ -199,6 +199,63 @@ class EpubReaderTest {
         }
     }
 
+    // --- Several chapters in one file ----------------------------------------------
+
+    /** Like books converted from one long file: chapters start at anchors inside files. */
+    private fun packed() = epub(text(
+        "META-INF/container.xml" to container("content.opf"),
+        "content.opf" to """<package xmlns="http://www.idpf.org/2007/opf" version="2.0">
+            <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Packed</dc:title></metadata>
+            <manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+              <item id="t" href="title.xhtml" media-type="application/xhtml+xml"/>
+              <item id="a" href="a.html" media-type="application/xhtml+xml"/>
+              <item id="b" href="b.html" media-type="application/xhtml+xml"/></manifest>
+            <spine toc="ncx"><itemref idref="t"/><itemref idref="a"/><itemref idref="b"/></spine></package>""",
+        "toc.ncx" to """<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap>
+            <navPoint><navLabel><text>ONE</text></navLabel><content src="a.html#c1"/></navPoint>
+            <navPoint><navLabel><text>TWO</text></navLabel><content src="a.html#c2"/></navPoint>
+            <navPoint><navLabel><text>THREE</text></navLabel><content src="b.html"/>
+              <navPoint><navLabel><text>A section</text></navLabel><content src="b.html#sub"/></navPoint></navPoint>
+            <navPoint><navLabel><text>FOUR</text></navLabel><content src="b.html#c4"/></navPoint>
+            </navMap></ncx>""",
+        "title.xhtml" to chapter("Title", "<h1>Packed</h1>"),
+        "a.html" to chapter("A", """<p>Preface text.</p><h2><a id="c1"/>ONE</h2><p>a1</p>
+            <div><p><a id="c2"></a></p><h2>TWO</h2><p>b1</p></div><p>b2</p>"""),
+        "b.html" to chapter("B", """<h2>THREE</h2><p>c1</p><p id="sub">c2</p><h2 id="c4">FOUR</h2><p>d1</p>"""),
+    ))
+
+    @Test
+    fun splitsFilesAtContentsAnchors() = EpubReader(packed()).use { r ->
+        val c = r.book.chapters
+        assertEquals(listOf(null, null, "ONE", "TWO", "THREE", "FOUR"), c.map { it.title })
+        assertEquals(listOf(0, 1, 2, 3, 4, 5), c.map { it.index })
+        assertEquals(listOf(null, null, "c1", "c2", null, "c4"), c.map { it.startId })
+        fun text(i: Int) = Html.readable(r.chapterBody(i)).paragraphs
+        assertEquals(listOf("Preface text."), text(1))
+        assertEquals(listOf("ONE", "a1"), text(2))
+        assertEquals(listOf("TWO", "b1", "b2"), text(3))
+        // The sub-section (a deeper contents entry) stays inside THREE.
+        assertEquals(listOf("THREE", "c1", "c2"), text(4))
+        assertEquals(listOf("FOUR", "d1"), text(5))
+    }
+
+    @Test
+    fun linksLandInTheChapterHoldingTheirTarget() = EpubReader(packed()).use { r ->
+        assertEquals(3, r.chapterFor("a.html", "c2"))
+        assertEquals(1, r.chapterFor("a.html", null))
+        assertEquals(4, r.chapterFor("b.html", "sub"))
+        assertEquals(5, r.chapterFor("b.html", "c4"))
+        assertEquals(0, r.chapterFor("title.xhtml", null))
+        assertNull(r.chapterFor("missing.html", null))
+    }
+
+    @Test
+    fun filesWithOneChapterAreNotSplit() = EpubReader(epub3()).use { r ->
+        // "The bridge" (#s2) is a deeper entry: one.xhtml stays whole.
+        assertEquals(3, r.book.chapters.size)
+        assertTrue(r.book.chapters.all { it.startId == null && it.endId == null })
+    }
+
     // --- Errors ------------------------------------------------------------------
 
     @Test

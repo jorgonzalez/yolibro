@@ -3,6 +3,10 @@ package com.yolibro.app.epub
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import org.jsoup.nodes.Node
+import org.jsoup.nodes.TextNode
+import org.jsoup.select.NodeFilter
+import org.jsoup.select.NodeTraversor
 import org.jsoup.parser.Parser
 import java.io.ByteArrayInputStream
 import java.io.Closeable
@@ -32,6 +36,10 @@ class EpubReader(file: File) : Closeable {
         throw EpubException.NotEpub(e.message ?: "can't be read")
     }
 
+    /** For files split into several chapters: each element id's position in the file.
+     * Declared before [book], which fills it while parsing. */
+    private val idOrder = HashMap<String, Map<String, Int>>()
+
     val book: EpubBook = try {
         parse()
     } catch (e: Exception) {
@@ -40,15 +48,29 @@ class EpubReader(file: File) : Closeable {
     }
 
     /**
-     * The body of chapter [index] (a spine position) as HTML, with the XHTML made safe
-     * for an HTML parser (no self-closing non-void tags). Links and image sources are
-     * left as written; resolve them against [Chapter.path] with [EpubPaths.resolve].
+     * The body of chapter [index] as HTML (just its part of the file, when the file
+     * holds several chapters), with the XHTML made safe for an HTML parser (no
+     * self-closing non-void tags). Links and image sources are left as written; resolve
+     * them against [Chapter.path] with [EpubPaths.resolve].
      */
     fun chapterBody(index: Int): String {
         val chapter = book.chapters[index]
         val doc = parseXml(chapter.path) ?: return ""
         val body = doc.selectFirst("body") ?: doc.children().firstOrNull() ?: return ""
+        cutToSection(body, chapter.startId, chapter.endId)
         return xhtmlToHtml(body)
+    }
+
+    /**
+     * The chapter a link into file [path] (with an optional #[fragment]) lands in; null
+     * if the book has no such file.
+     */
+    fun chapterFor(path: String, fragment: String?): Int? {
+        val parts = book.chapters.filter { it.path == path }
+        if (parts.size <= 1 || fragment == null) return parts.firstOrNull()?.index
+        val order = idOrder[path] ?: return parts.first().index
+        val at = order[fragment] ?: return parts.first().index
+        return parts.lastOrNull { p -> (p.startId?.let { order[it] } ?: -1) <= at }?.index ?: parts.first().index
     }
 
     /** Raw bytes of a file in the book (an image, the cover); null if it isn't there. */
@@ -106,14 +128,50 @@ class EpubReader(file: File) : Closeable {
                 ?.let { ncxToc(it.path) }
             ?: emptyList()
 
-        // A chapter's title: the first table-of-contents entry pointing into it.
-        val titles = HashMap<String, String>()
-        for (entry in toc) titles.putIfAbsent(entry.path, entry.title)
-
-        val chapters = spineItems.mapIndexed { i, (item, linear) ->
-            Chapter(index = i, path = item.path, title = titles[item.path], linear = linear)
+        // A file's chapters: split where the contents point inside it (books converted
+        // from one long file); otherwise the whole file, titled by its first entry.
+        val chapters = mutableListOf<Chapter>()
+        for ((item, linear) in spineItems) {
+            val entries = toc.filter { it.path == item.path }
+            // Only entries at the file's top contents level split it: sections inside a
+            // chapter (deeper entries) stay in their chapter.
+            val top = entries.minOfOrNull { it.level }
+            val splitting = entries.filter { it.level == top }
+            val parts = if (splitting.any { it.fragment != null }) splitPoints(item.path, splitting) else null
+            if (parts == null) {
+                chapters += Chapter(chapters.size, item.path, entries.firstOrNull()?.title, linear)
+            } else {
+                parts.forEachIndexed { k, (startId, title) ->
+                    chapters += Chapter(chapters.size, item.path, title, linear, startId, parts.getOrNull(k + 1)?.first)
+                }
+            }
         }
         return EpubBook(title, authors, language, coverPath, chapters, toc)
+    }
+
+    /**
+     * Where file [path] splits into chapters, from the contents [entries] pointing into
+     * it: (start element id, title) in document order, the first with a null id when
+     * text comes before the first entry's element. Null when it doesn't need splitting.
+     */
+    private fun splitPoints(path: String, entries: List<TocEntry>): List<Pair<String?, String?>>? {
+        val doc = parseXml(path) ?: return null
+        val body = doc.selectFirst("body") ?: return null
+        val order = HashMap<String, Int>()
+        body.allElements.forEachIndexed { i, e -> e.id().takeIf { it.isNotEmpty() }?.let { order.putIfAbsent(it, i) } }
+        val starts = entries.mapNotNull { e ->
+            if (e.fragment == null) Triple(0, null, e.title) else order[e.fragment]?.let { Triple(it, e.fragment, e.title) }
+        }.distinctBy { it.first }.sortedBy { it.first }
+        if (starts.isEmpty()) return null
+        val points: MutableList<Pair<String?, String?>> =
+            starts.map { (pos, id, title) -> (if (pos == 0) null else id) to title }.toMutableList()
+        val firstId = points.first().first
+        if (firstId != null && textBefore(body, body.getElementById(firstId)).isNotBlank()) {
+            points.add(0, null to entries.firstOrNull { it.fragment == null }?.title)
+        }
+        if (points.size < 2) return null
+        idOrder[path] = order
+        return points
     }
 
     /** EPUB 3: the `<nav epub:type="toc">` list (or the first nav if none says so). */
@@ -201,6 +259,59 @@ class EpubReader(file: File) : Closeable {
             "http://www.idpf.org/2008/embedding",
             "http://ns.adobe.com/pdf/enc#RC",
         )
+
+        /**
+         * Cuts [body] down to the part from the element with id [startId] up to (not
+         * including) the one with id [endId]; nulls (or ids not found) mean the start or
+         * end. Ancestors are kept, so the part stays well formed.
+         */
+        internal fun cutToSection(body: Element, startId: String?, endId: String?) {
+            endId?.let { body.getElementById(it) }?.let { end ->
+                var n: Node = end
+                var first = true
+                while (n !== body) {
+                    val parent = n.parentNode() ?: break
+                    var s = n.nextSibling()
+                    while (s != null) {
+                        val next = s.nextSibling()
+                        s.remove()
+                        s = next
+                    }
+                    if (first) {
+                        n.remove()
+                        first = false
+                    }
+                    n = parent
+                }
+            }
+            startId?.let { body.getElementById(it) }?.let { start ->
+                var n: Node = start
+                while (n !== body) {
+                    var s = n.previousSibling()
+                    while (s != null) {
+                        val prev = s.previousSibling()
+                        s.remove()
+                        s = prev
+                    }
+                    n = n.parentNode() ?: break
+                }
+            }
+        }
+
+        /** The text in [root] before element [el] (all of it if [el] is null). */
+        internal fun textBefore(root: Element, el: Element?): String {
+            val out = StringBuilder()
+            NodeTraversor.filter(object : NodeFilter {
+                override fun head(node: Node, depth: Int): NodeFilter.FilterResult {
+                    if (node === el) return NodeFilter.FilterResult.STOP
+                    if (node is TextNode) out.append(node.text())
+                    return NodeFilter.FilterResult.CONTINUE
+                }
+
+                override fun tail(node: Node, depth: Int) = NodeFilter.FilterResult.CONTINUE
+            }, root)
+            return out.toString()
+        }
 
         /** Void elements in HTML: the only ones that may be written `<x/>`. */
         private val VOID = setOf(

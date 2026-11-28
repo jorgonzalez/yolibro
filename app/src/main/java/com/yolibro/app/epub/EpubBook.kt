@@ -19,13 +19,21 @@ data class EpubBook(
     val readingOrder: List<Chapter> get() = chapters.filter { it.linear }
 }
 
+/**
+ * One chapter: a file of the spine, or a part of one. Books that keep several chapters
+ * in a file (common in converted books) are split at the places their table of
+ * contents points to: the part from the element with id [startId] up to (not
+ * including) the one with id [endId]; null means the file's start or end.
+ */
 data class Chapter(
-    /** Position in the spine (0-based); stable, used to remember where a book was left. */
+    /** Position in reading order (0-based); used to remember where a book was left. */
     val index: Int,
     val path: String,
     /** From the table of contents, when an entry points into this chapter. */
     val title: String?,
     val linear: Boolean,
+    val startId: String? = null,
+    val endId: String? = null,
 )
 
 data class TocEntry(

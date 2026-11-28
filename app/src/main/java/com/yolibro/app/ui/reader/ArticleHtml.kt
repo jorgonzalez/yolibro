@@ -43,16 +43,35 @@ internal object ArticleHtml {
     private val HEADING = Regex("(?is)<h([1-3])\\b[^>]*>(.*?)</h\\1\\s*>")
 
     /**
-     * Chapters often repeat their title as the first heading; we already show the
-     * title in our header, so an early heading with the same text is removed.
+     * Chapters often repeat their title as the first heading (or a plain first
+     * paragraph); we already show the title in our header, so it is removed.
      */
     internal fun withoutRepeatedTitle(bodyHtml: String, title: String): String {
-        val wanted = SearchText.normalize(Html.toPlainText(title))
-        val match = HEADING.find(bodyHtml) ?: return bodyHtml
-        if (match.range.first > 3_000) return bodyHtml
-        val heading = SearchText.normalize(Html.toPlainText(match.groupValues[2]))
-        return if (heading == wanted) bodyHtml.removeRange(match.range) else bodyHtml
+        val wanted = comparable(title)
+        if (wanted.isEmpty()) return bodyHtml
+        HEADING.find(bodyHtml)?.let { match ->
+            if (match.range.first <= 3_000 && comparable(match.groupValues[2]) == wanted) {
+                return bodyHtml.removeRange(match.range)
+            }
+        }
+        // Books converted from other formats often set the title as a plain first
+        // paragraph: drop it too, if nothing comes before it.
+        FIRST_PARAGRAPH.find(bodyHtml)?.let { match ->
+            val before = bodyHtml.substring(0, match.range.first)
+            if (match.range.first <= 3_000 && Html.toPlainText(before).isBlank() &&
+                comparable(match.groupValues[1]) == wanted
+            ) {
+                return bodyHtml.removeRange(match.range)
+            }
+        }
+        return bodyHtml
     }
+
+    private val FIRST_PARAGRAPH = Regex("(?is)<p\\b[^>]*>(.*?)</p\\s*>")
+
+    /** Text for comparing titles: no tags, case, accents or spaces ("<span>ON</span>E" = "One"). */
+    private fun comparable(html: String): String =
+        SearchText.normalize(Html.toPlainText(html)).filterNot { it.isWhitespace() }
 
     /** [body]: already prepared by [readable] (or our own placeholder). */
     private fun page(

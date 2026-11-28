@@ -12,6 +12,13 @@ build records its commit id; both show under About in Options.
   restarts the paragraph being read (pressed again right after it starts: the one
   before); next skips to the following paragraph, or the next chapter after the last.
 
+- Books that keep several chapters in one file (common in books converted from PDF or
+  other formats) are now split into their real chapters, following the table of
+  contents: the header shows the chapter you're in, Previous / Next and the counter
+  go chapter by chapter, and the sleep timer and progress count real chapters.
+- Starting to read (Listen, or tapping a paragraph) no longer makes the page jump to
+  the chapter's top and back first.
+
 ## 0.1.0 - 2026-11-28
 
 First version.

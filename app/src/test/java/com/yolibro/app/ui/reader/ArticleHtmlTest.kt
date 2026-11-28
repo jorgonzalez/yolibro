@@ -38,4 +38,18 @@ class ArticleHtmlTest {
         assertEquals(null, ArticleHtml.tappedParagraph("https://book.yolibro.invalid/a.xhtml"))
         assertEquals(null, ArticleHtml.tappedParagraph("yolibro-tap:x"))
     }
+
+    @Test
+    fun removesAFirstParagraphThatRepeatsTheTitle() {
+        val body = "<p id=\"x\" class=\"c\"><span>ON</span><span>E\n</span></p><p>Rick said.</p>"
+        assertEquals("<p>Rick said.</p>", ArticleHtml.withoutRepeatedTitle(body, "ONE"))
+    }
+
+    @Test
+    fun keepsAFirstParagraphWithOtherText() {
+        val body = "<p>One morning, Rick said.</p>"
+        assertEquals(body, ArticleHtml.withoutRepeatedTitle(body, "ONE"))
+        val after = "<p>Intro.</p><p>ONE</p>"
+        assertEquals(after, ArticleHtml.withoutRepeatedTitle(after, "ONE"))
+    }
 }

@@ -39,8 +39,9 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
         val bookTitle: String = "",
         /** Spine index of the chapter shown. */
         val chapter: Int = 0,
-        /** Its file inside the book. */
+        /** Its file inside the book, and where in it the chapter starts (null: the file's start). */
         val chapterPath: String = "",
+        val chapterStartId: String? = null,
         val chapterTitle: String? = null,
         val chapterNumber: Int = 0,
         val chapterCount: Int = 0,
@@ -119,7 +120,7 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
 
     /** A contents entry or a link inside the book; Back then returns here. */
     fun goTo(path: String, fragment: String?) {
-        val index = nav?.indexOf(path) ?: return
+        val index = reader?.chapterFor(path, fragment) ?: return
         if (index != state.value.chapter) {
             history.addLast(state.value.chapter to paragraph)
             if (history.size > MAX_HISTORY) history.removeFirst()
@@ -287,6 +288,7 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
                 loading = true,
                 chapter = index,
                 chapterPath = chapter.path,
+                chapterStartId = chapter.startId,
                 chapterTitle = n.title(index),
                 chapterNumber = n.number(index),
                 hasPrevious = n.previous(index) != null,
