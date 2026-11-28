@@ -6,6 +6,8 @@ build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Lock screen and notification panel: besides play/pause and back/next sentence, the
+  player now has back a paragraph « and next paragraph ».
 - "Mr. Deckard", "Dr. Bryant" and similar titles are read without the pause of a
   sentence's end (English voices), and back/next sentence no longer stop at them
   (also Spanish "Sr.", "Sra.", "Dra."…).

@@ -79,6 +79,12 @@ class ReadAloudService : Service() {
                 override fun onRewind() = speaker.slower()
                 override fun onSkipToNext() = speaker.nextSentence()
                 override fun onSkipToPrevious() = speaker.previousSentence()
+                override fun onCustomAction(action: String?, extras: android.os.Bundle?) {
+                    when (action) {
+                        CUSTOM_PARAGRAPH_BACK -> speaker.previousParagraph()
+                        CUSTOM_PARAGRAPH_NEXT -> speaker.nextParagraph()
+                    }
+                }
             })
             setSessionActivity(openAppIntent())
             isActive = true
@@ -103,6 +109,8 @@ class ReadAloudService : Service() {
             ACTION_STOP -> speaker.stop()
             ACTION_PREVIOUS -> speaker.previousSentence()
             ACTION_NEXT -> speaker.nextSentence()
+            ACTION_PARAGRAPH_BACK -> speaker.previousParagraph()
+            ACTION_PARAGRAPH_NEXT -> speaker.nextParagraph()
         }
         return START_NOT_STICKY
     }
@@ -148,6 +156,14 @@ class ReadAloudService : Service() {
                         PlaybackStateCompat.ACTION_FAST_FORWARD or PlaybackStateCompat.ACTION_REWIND or
                         PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
                 )
+                // Android 13+ builds the lock-screen / panel player from the session: play/pause,
+                // previous/next (sentences here) and up to two custom actions (paragraphs).
+                .addCustomAction(
+                    PlaybackStateCompat.CustomAction.Builder(CUSTOM_PARAGRAPH_BACK, "Back a paragraph", R.drawable.ic_paragraph_back).build()
+                )
+                .addCustomAction(
+                    PlaybackStateCompat.CustomAction.Builder(CUSTOM_PARAGRAPH_NEXT, "Next paragraph", R.drawable.ic_paragraph_next).build()
+                )
                 .setState(
                     if (speaking) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
                     PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN,
@@ -168,6 +184,11 @@ class ReadAloudService : Service() {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setOngoing(speaking)
+            // Older Android shows these notification actions instead: « ⏮ ⏯ ⏭ » (stop: swipe
+            // the paused notification away, or from the app).
+            .addAction(
+                NotificationCompat.Action(R.drawable.ic_paragraph_back, "Back a paragraph", serviceIntent(ACTION_PARAGRAPH_BACK))
+            )
             .addAction(
                 NotificationCompat.Action(R.drawable.ic_skip_previous, "Back a sentence", serviceIntent(ACTION_PREVIOUS))
             )
@@ -179,11 +200,13 @@ class ReadAloudService : Service() {
                 }
             )
             .addAction(NotificationCompat.Action(R.drawable.ic_skip_next, "Next sentence", serviceIntent(ACTION_NEXT)))
-            .addAction(NotificationCompat.Action(R.drawable.ic_stop, "Stop", serviceIntent(ACTION_STOP)))
+            .addAction(
+                NotificationCompat.Action(R.drawable.ic_paragraph_next, "Next paragraph", serviceIntent(ACTION_PARAGRAPH_NEXT))
+            )
             .setStyle(
                 MediaStyle()
                     .setMediaSession(session.sessionToken)
-                    .setShowActionsInCompactView(0, 1, 2)
+                    .setShowActionsInCompactView(1, 2, 3)
             )
             .build()
 
@@ -360,6 +383,10 @@ class ReadAloudService : Service() {
         private const val ACTION_STOP = "com.yolibro.app.tts.STOP"
         private const val ACTION_PREVIOUS = "com.yolibro.app.tts.PREVIOUS"
         private const val ACTION_NEXT = "com.yolibro.app.tts.NEXT"
+        private const val ACTION_PARAGRAPH_BACK = "com.yolibro.app.tts.PARAGRAPH_BACK"
+        private const val ACTION_PARAGRAPH_NEXT = "com.yolibro.app.tts.PARAGRAPH_NEXT"
+        private const val CUSTOM_PARAGRAPH_BACK = "paragraph_back"
+        private const val CUSTOM_PARAGRAPH_NEXT = "paragraph_next"
         /** Safety net: a very long article at slow speed still fits in this. */
         private const val MAX_WAKE_MS = 3 * 60 * 60 * 1000L
 

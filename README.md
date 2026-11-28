@@ -35,8 +35,8 @@ This is in version 0.1.0, the first release:
   reopens there; the library shows each book's progress.
 - Read aloud: from the place shown or where listening stopped, following the text on
   screen, chapter after chapter, also with the screen off; voice language, speed, back
-  a sentence / next sentence, back a paragraph / next paragraph, pause and stop (also
-  from the lock screen); tap a paragraph to read from it.
+  a sentence / next sentence, back a paragraph / next paragraph, pause and stop (play/pause,
+  sentence and paragraph buttons also on the lock screen); tap a paragraph to read from it.
 - A pause between paragraphs when reading aloud, adjustable in Options.
 - One bookmark per book: fold the page's top-right corner; Go to bookmark in Contents.
 - Sleep timer: stop after this chapter, 2, 3 or 5 chapters, or 10 minutes to 1½ hours.
