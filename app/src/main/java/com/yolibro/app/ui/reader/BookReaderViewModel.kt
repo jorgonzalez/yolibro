@@ -13,6 +13,7 @@ import com.yolibro.app.epub.EpubException
 import com.yolibro.app.epub.EpubReader
 import com.yolibro.app.epub.TocEntry
 import com.yolibro.app.tts.ArticleSpeaker
+import com.yolibro.app.tts.SleepTimer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -138,7 +139,10 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
     private fun followSpeech() {
         viewModelScope.launch {
             app.speaker.state.collect { s ->
-                if (!readingThisBook(s)) return@collect
+                val reading = readingThisBook(s)
+                if (wasReading && !reading) takeSavedPlace()
+                wasReading = reading
+                if (!reading) return@collect
                 val chapter = s.contentKey?.toIntOrNull() ?: return@collect
                 if (chapter != state.value.chapter && chapter != speakerChapter) {
                     speakerChapter = chapter
@@ -155,6 +159,29 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
 
     /** The chapter the speaker was last seen in (to turn the page only when it moves on). */
     private var speakerChapter: Int? = null
+
+    private var wasReading = false
+
+    /**
+     * The paragraph at the top of the screen when listening stopped: the place saved by
+     * listening wins until the reader actually scrolls away from there.
+     */
+    private var topWhenListening: Int? = null
+
+    /**
+     * Listening stopped (by hand, or the sleep timer): continue from the place it saved,
+     * turning to the next chapter if the timer stopped at a chapter's end.
+     */
+    private fun takeSavedPlace() {
+        viewModelScope.launch {
+            val row = app.database.books().byId(bookId) ?: return@launch
+            // Same chapter: the place followed while listening is already here (and newer).
+            if (row.chapterIndex == state.value.chapter) return@launch
+            topWhenListening = null
+            charOffset = row.charOffset
+            show(row.chapterIndex, paragraph = row.paragraph, keepOffset = true)
+        }
+    }
 
     /** Play/pause: starts reading this book from the place shown, or pauses/resumes it. */
     fun playPause() {
@@ -182,6 +209,14 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
         }
     }
 
+    /** The sleep timer ("stop after X chapters or Y minutes") while listening. */
+    val sleepTimer: StateFlow<SleepTimer.Setting?> = app.bookPlayer.sleepTimer.setting
+
+    fun sleepTimerRemaining(): Long? = app.bookPlayer.sleepTimer.remainingMillis()
+    fun stopAfterChapters(count: Int) = app.bookPlayer.sleepTimer.stopAfterChapters(count)
+    fun stopAfterMinutes(minutes: Int) = app.bookPlayer.sleepTimer.stopAfterMinutes(minutes)
+    fun cancelSleepTimer() = app.bookPlayer.sleepTimer.cancel()
+
     fun stopReading() = app.speaker.stop()
     fun previousSentence() = app.speaker.previousSentence()
     fun nextSentence() = app.speaker.nextSentence()
@@ -194,7 +229,12 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
     /** The paragraph now at the top of the screen ([ArticleHtml.AT_END]: scrolled to the end). */
     fun onTopParagraph(top: Int) {
         // While listening, the place is the speaker's (the page follows it on its own).
-        if (!pageReady || readingThisBook()) return
+        if (!pageReady) return
+        if (readingThisBook()) {
+            topWhenListening = top
+            return
+        }
+        topWhenListening?.let { if (top == it) return else topWhenListening = null }
         val at = if (top >= ArticleHtml.AT_END) paragraphCount else top
         if (at == paragraph) return
         paragraph = at

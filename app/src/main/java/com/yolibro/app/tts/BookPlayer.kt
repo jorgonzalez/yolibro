@@ -8,6 +8,8 @@ import com.yolibro.app.epub.EpubReader
 import com.yolibro.app.ui.reader.ArticleHtml
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -36,6 +38,9 @@ class BookPlayer(
         val paragraphCounts = HashMap<Int, Int>()
     }
 
+    /** "Stop after X chapters or Y minutes"; turned off when reading stops. */
+    val sleepTimer = SleepTimer()
+
     /** The book being read aloud; only touched under the lock. */
     private var open: Open? = null
     private val lock = Any()
@@ -49,6 +54,27 @@ class BookPlayer(
                 .distinctUntilChanged { a, b -> a.sameSpot(b) }
                 .collect { save(it) }
         }
+        // A timer belongs to one listening session.
+        scope.launch {
+            speaker.state.map { it.isActive }.distinctUntilChanged().collect { active ->
+                if (!active) sleepTimer.cancel()
+            }
+        }
+        // Minutes: when they run out, save the exact place and stop.
+        scope.launch {
+            sleepTimer.setting.collectLatest { setting ->
+                if (setting !is SleepTimer.Setting.Until) return@collectLatest
+                delay(sleepTimer.remainingMillis() ?: return@collectLatest)
+                if (sleepTimer.takeIfDue()) stopAndSave()
+            }
+        }
+    }
+
+    /** Stops reading, saving the place first (Listen then continues from that sentence). */
+    private suspend fun stopAndSave() {
+        val s = speaker.state.value
+        save(Place(s.articleId, s.contentKey?.toIntOrNull(), s.paragraph, s.paragraphOffset, ArticleSpeaker.Status.PAUSED))
+        speaker.stop()
     }
 
     /** Starts reading book [bookId] at chapter [chapter] (spine index), paragraph and character. */
@@ -92,6 +118,14 @@ class BookPlayer(
     private fun nextChapter(): Boolean {
         val o = synchronized(lock) { open } ?: return false
         var chapter = speaker.state.value.contentKey?.toIntOrNull() ?: return false
+        if (sleepTimer.chapterFinished()) {
+            // The timer's last chapter: stop, ready to start the next one next time.
+            val next = o.nav.next(chapter)
+            if (next != null) {
+                runBlocking { db.books().savePosition(o.bookId, next, 0, 0, o.nav.progress(next, 0, 1)) }
+                return false
+            }
+        }
         while (true) {
             chapter = o.nav.next(chapter) ?: break
             try {
