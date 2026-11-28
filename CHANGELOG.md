@@ -4,6 +4,14 @@ Versions are `major.minor.patch`, set in `app/build.gradle.kts` (`appVersionName
 The build number (Android `versionCode`) is the number of git commits, and every
 build records its commit id; both show under About in Options.
 
+## Unreleased
+
+- Tap a paragraph to start reading aloud from it; while listening, a tap jumps there
+  (and resumes, if paused). Taps on links still follow the link.
+- Back a paragraph / next paragraph buttons (« ») next to the sentence buttons: back
+  restarts the paragraph being read (pressed again right after it starts: the one
+  before); next skips to the following paragraph, or the next chapter after the last.
+
 ## 0.1.0 - 2026-11-28
 
 First version.

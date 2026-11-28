@@ -13,6 +13,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.KeyboardDoubleArrowRight
+import androidx.compose.material.icons.filled.KeyboardDoubleArrowLeft
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.SkipNext
@@ -49,8 +51,8 @@ import com.yolibro.app.ui.shell.LanguageButton
 
 /**
  * Read-aloud controls in the reader, while the book is being read: voice language,
- * speed − / +, sleep timer, stop; then back a sentence (again right after a sentence starts: the
- * one before), play/pause, and next sentence.
+ * speed − / +, sleep timer, stop; then back a paragraph, back a sentence (again right
+ * after one starts: the one before), play/pause, next sentence and next paragraph.
  */
 @Composable
 internal fun ReadAloudControls(
@@ -63,6 +65,8 @@ internal fun ReadAloudControls(
     onPreviousSentence: () -> Unit,
     onPlayPause: () -> Unit,
     onNextSentence: () -> Unit,
+    onPreviousParagraph: () -> Unit,
+    onNextParagraph: () -> Unit,
     onStop: () -> Unit,
     /** Shown on the timer button when a sleep timer is set ("2 ch", "12 min"). */
     timerLabel: String?,
@@ -104,9 +108,12 @@ internal fun ReadAloudControls(
             }
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                IconButton(onClick = onPreviousParagraph, modifier = Modifier.size(52.dp)) {
+                    Icon(Icons.Default.KeyboardDoubleArrowLeft, contentDescription = "Back a paragraph", Modifier.size(30.dp))
+                }
                 IconButton(onClick = onPreviousSentence, modifier = Modifier.size(56.dp)) {
                     Icon(Icons.Default.SkipPrevious, contentDescription = "Back a sentence", Modifier.size(32.dp))
                 }
@@ -119,6 +126,9 @@ internal fun ReadAloudControls(
                 }
                 IconButton(onClick = onNextSentence, modifier = Modifier.size(56.dp)) {
                     Icon(Icons.Default.SkipNext, contentDescription = "Next sentence", Modifier.size(32.dp))
+                }
+                IconButton(onClick = onNextParagraph, modifier = Modifier.size(52.dp)) {
+                    Icon(Icons.Default.KeyboardDoubleArrowRight, contentDescription = "Next paragraph", Modifier.size(30.dp))
                 }
             }
         }

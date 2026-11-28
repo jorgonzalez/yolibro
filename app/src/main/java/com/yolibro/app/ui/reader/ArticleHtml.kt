@@ -139,6 +139,16 @@ internal object ArticleHtml {
      */
     const val ZOOM_TOKEN = "__YR_ZOOM__"
 
+    /**
+     * Where a tap on a paragraph goes: the page navigates to "yolibro-tap:<paragraph>",
+     * which the app catches as a link ([tappedParagraph]). Taps on links are left alone.
+     */
+    const val TAP_SCHEME = "yolibro-tap"
+
+    /** The paragraph a tap reported through [TAP_SCHEME], or null for any other link. */
+    fun tappedParagraph(url: String): Int? =
+        url.takeIf { it.startsWith("$TAP_SCHEME:") }?.substringAfter(':')?.toIntOrNull()
+
     /** CSS value for a text size in percent (100 -> "1"). */
     fun zoomValue(percent: Int): String = (percent / 100.0).toString().removeSuffix(".0")
 
@@ -178,6 +188,13 @@ internal object ArticleHtml {
           }
           return null;
         }
+        document.addEventListener('click', function (e) {
+          if (!e.target.closest || e.target.closest('a')) return;
+          var el = e.target.closest('[${Html.PARAGRAPH_ATTR}]');
+          if (!el) return;
+          var n = parseInt(el.getAttribute('${Html.PARAGRAPH_ATTR}').split(' ')[0], 10);
+          if (!isNaN(n)) window.location.href = '$TAP_SCHEME:' + n;
+        });
         function $TOP_FUNCTION() {
           if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4 &&
               window.scrollY > 0) return $AT_END;

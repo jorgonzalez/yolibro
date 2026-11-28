@@ -61,7 +61,8 @@ import com.yolibro.app.ui.components.EmptyState
  * next chapter. Links inside the book open the chapter they point to; links to the
  * web open in the browser.
  *
- * Listen reads aloud from the paragraph at the top of the screen; while listening, the
+ * Listen reads aloud from the paragraph at the top of the screen, and tapping a paragraph
+ * reads from that one (or jumps there while listening); while listening, the
  * paragraph being read is highlighted and followed (scrolling stops that until Follow),
  * the page turns with the chapters, and the read-aloud controls replace the chapter bar.
  */
@@ -154,6 +155,8 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
                     onPreviousSentence = vm::previousSentence,
                     onPlayPause = vm::playPause,
                     onNextSentence = vm::nextSentence,
+                    onPreviousParagraph = vm::previousParagraph,
+                    onNextParagraph = vm::nextParagraph,
                     onStop = vm::stopReading,
                     timerLabel = timerLabel,
                     onStopAfterChapters = vm::stopAfterChapters,
@@ -193,8 +196,13 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
                     html = html,
                     baseUrl = state.baseUrl,
                     onLinkClick = { url ->
+                        val tapped = ArticleHtml.tappedParagraph(url)
                         val target = BookUrls.target(url)
-                        if (target != null) vm.goTo(target.path, target.fragment) else openExternal(context, url)
+                        when {
+                            tapped != null -> vm.readFromParagraph(tapped)
+                            target != null -> vm.goTo(target.path, target.fragment)
+                            else -> openExternal(context, url)
+                        }
                     },
                     onTopParagraph = vm::onTopParagraph,
                     reading = follow.reading,
