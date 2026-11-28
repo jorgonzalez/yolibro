@@ -145,7 +145,7 @@ internal object ArticleHtml {
     fun zoomScript(percent: Int): String =
         "document.documentElement.style.setProperty('--yr-zoom', '${zoomValue(percent)}')"
 
-    /** Once loaded, scrolls to the element with [id], or puts [paragraph] at the top. */
+    /** Scrolls to the element with [id], or puts [paragraph] at the top, as the page opens. */
     private fun scrollScript(id: String?, paragraph: Int?): String {
         val target = when {
             id != null -> {
@@ -155,8 +155,10 @@ internal object ArticleHtml {
             paragraph != null && paragraph > 0 -> "yrFind($paragraph)"
             else -> return ""
         }
-        return "<script>window.addEventListener('load', function () { " +
-            "var e = $target; if (e) e.scrollIntoView(); });</script>"
+        // Right away (before the app first asks where the reader is, at page finished),
+        // and again once images have loaded and may have moved things.
+        return "<script>(function () { function go() { var e = $target; if (e) e.scrollIntoView(); } " +
+            "go(); window.addEventListener('load', go); })();</script>"
     }
 
     /**

@@ -1,6 +1,13 @@
 package com.yolibro.app.ui
 
 import androidx.compose.runtime.Composable
+import com.yolibro.app.ui.shell.NowPlayingBar
+import com.yolibro.app.tts.ArticleSpeaker
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -33,10 +40,37 @@ fun YoLibroRoot() {
 
     NavHost(navController = navController, startDestination = ROUTE_LIBRARY) {
         composable(ROUTE_LIBRARY) {
-            LibraryScreen(
-                onOpenBook = { navController.navigate(readerRoute(it.id)) },
-                onOpenOptions = { navController.navigate(ROUTE_OPTIONS) },
-            )
+            val speech by app.speaker.state.collectAsStateWithLifecycle()
+            val rate by app.speaker.rate.collectAsStateWithLifecycle()
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f)) {
+                    LibraryScreen(
+                        onOpenBook = { navController.navigate(readerRoute(it.id)) },
+                        onOpenOptions = { navController.navigate(ROUTE_OPTIONS) },
+                    )
+                }
+                // While a book is read aloud: what's playing, with its controls.
+                if (speech.isActive) {
+                    val languages = remember(speech.language) {
+                        app.speaker.readingLanguages().mapNotNull { TtsLanguages.byId(it) }
+                    }
+                    Box(Modifier.navigationBarsPadding()) {
+                        NowPlayingBar(
+                            state = speech,
+                            rate = rate,
+                            onSlower = { app.speaker.slower() },
+                            onFaster = { app.speaker.faster() },
+                            languages = languages,
+                            onSetLanguage = { app.speaker.setLanguage(it) },
+                            onOpen = { speech.articleId?.let { navController.navigate(readerRoute(it)) } },
+                            onPlayPause = {
+                                if (speech.status == ArticleSpeaker.Status.PAUSED) app.speaker.resume() else app.speaker.pause()
+                            },
+                            onStop = { app.speaker.stop() },
+                        )
+                    }
+                }
+            }
         }
 
         composable(

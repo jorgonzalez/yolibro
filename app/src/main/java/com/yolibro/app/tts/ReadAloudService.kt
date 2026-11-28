@@ -77,6 +77,8 @@ class ReadAloudService : Service() {
                 override fun onStop() = speaker.stop()
                 override fun onFastForward() = speaker.faster()
                 override fun onRewind() = speaker.slower()
+                override fun onSkipToNext() = speaker.nextSentence()
+                override fun onSkipToPrevious() = speaker.previousSentence()
             })
             setSessionActivity(openAppIntent())
             isActive = true
@@ -99,6 +101,8 @@ class ReadAloudService : Service() {
             ACTION_PAUSE -> userPause()
             ACTION_RESUME -> userResume()
             ACTION_STOP -> speaker.stop()
+            ACTION_PREVIOUS -> speaker.previousSentence()
+            ACTION_NEXT -> speaker.nextSentence()
         }
         return START_NOT_STICKY
     }
@@ -133,7 +137,7 @@ class ReadAloudService : Service() {
         session.setMetadata(
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, s.title)
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, getString(R.string.app_name))
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, s.subtitle ?: getString(R.string.app_name))
                 .build()
         )
         session.setPlaybackState(
@@ -141,7 +145,8 @@ class ReadAloudService : Service() {
                 .setActions(
                     PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or
                         PlaybackStateCompat.ACTION_PLAY_PAUSE or PlaybackStateCompat.ACTION_STOP or
-                        PlaybackStateCompat.ACTION_FAST_FORWARD or PlaybackStateCompat.ACTION_REWIND
+                        PlaybackStateCompat.ACTION_FAST_FORWARD or PlaybackStateCompat.ACTION_REWIND or
+                        PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
                 )
                 .setState(
                     if (speaking) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
@@ -155,8 +160,7 @@ class ReadAloudService : Service() {
             .setSmallIcon(R.drawable.ic_stat_read_aloud)
             .setContentTitle(s.title)
             .setContentText(
-                (if (speaking) "Reading" else "Paused") +
-                    " · part ${s.position + 1} of ${s.total} · ${SpeechRate.label(rate)}"
+                listOfNotNull(s.subtitle, if (speaking) null else "Paused", SpeechRate.label(rate)).joinToString(" · ")
             )
             .setContentIntent(openAppIntent())
             .setDeleteIntent(serviceIntent(ACTION_STOP))
@@ -165,17 +169,21 @@ class ReadAloudService : Service() {
             .setSilent(true)
             .setOngoing(speaking)
             .addAction(
+                NotificationCompat.Action(R.drawable.ic_skip_previous, "Back a sentence", serviceIntent(ACTION_PREVIOUS))
+            )
+            .addAction(
                 if (speaking) {
                     NotificationCompat.Action(R.drawable.ic_pause, "Pause", serviceIntent(ACTION_PAUSE))
                 } else {
                     NotificationCompat.Action(R.drawable.ic_play, "Resume", serviceIntent(ACTION_RESUME))
                 }
             )
+            .addAction(NotificationCompat.Action(R.drawable.ic_skip_next, "Next sentence", serviceIntent(ACTION_NEXT)))
             .addAction(NotificationCompat.Action(R.drawable.ic_stop, "Stop", serviceIntent(ACTION_STOP)))
             .setStyle(
                 MediaStyle()
                     .setMediaSession(session.sessionToken)
-                    .setShowActionsInCompactView(0, 1)
+                    .setShowActionsInCompactView(0, 1, 2)
             )
             .build()
 
@@ -350,6 +358,8 @@ class ReadAloudService : Service() {
         private const val ACTION_PAUSE = "com.yolibro.app.tts.PAUSE"
         private const val ACTION_RESUME = "com.yolibro.app.tts.RESUME"
         private const val ACTION_STOP = "com.yolibro.app.tts.STOP"
+        private const val ACTION_PREVIOUS = "com.yolibro.app.tts.PREVIOUS"
+        private const val ACTION_NEXT = "com.yolibro.app.tts.NEXT"
         /** Safety net: a very long article at slow speed still fits in this. */
         private const val MAX_WAKE_MS = 3 * 60 * 60 * 1000L
 

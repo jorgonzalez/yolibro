@@ -58,6 +58,38 @@ object SpeechText {
         return word
     }
 
+    /** Where each sentence of [text] starts (always 0 first). */
+    fun sentenceStarts(text: String): List<Int> =
+        listOf(0) + SENTENCE_END.findAll(text).map { it.range.last + 1 }.filter { it < text.length }
+
+    /** A place in a list of chunks: chunk index and character offset in it. */
+    data class Spot(val chunk: Int, val offset: Int)
+
+    /**
+     * Where "back" goes from [at]: the start of the sentence being read, or, when that
+     * sentence has only just started (within [restartChars] characters), the start of
+     * the one before it (possibly in the previous chunk). Like a music player's ⏮.
+     */
+    fun previousSentence(chunks: List<String>, at: Spot, restartChars: Int = 12): Spot {
+        val text = chunks.getOrNull(at.chunk) ?: return at
+        val starts = sentenceStarts(text)
+        val current = starts.lastOrNull { it <= at.offset } ?: 0
+        if (at.offset - current > restartChars) return Spot(at.chunk, current)
+        val before = starts.lastOrNull { it < current }
+        if (before != null) return Spot(at.chunk, before)
+        // First sentence of the chunk: the last one of the chunk before, if any.
+        val prev = at.chunk - 1
+        if (prev < 0) return Spot(at.chunk, 0)
+        return Spot(prev, sentenceStarts(chunks[prev]).last())
+    }
+
+    /** Where "forward" goes from [at]: the next sentence's start; null past the last one. */
+    fun nextSentence(chunks: List<String>, at: Spot): Spot? {
+        val text = chunks.getOrNull(at.chunk) ?: return null
+        sentenceStarts(text).firstOrNull { it > at.offset }?.let { return Spot(at.chunk, it) }
+        return if (at.chunk + 1 < chunks.size) Spot(at.chunk + 1, 0) else null
+    }
+
     private fun hardSplit(s: String, max: Int): List<String> {
         if (s.length <= max) return listOf(s)
         val parts = mutableListOf<String>()

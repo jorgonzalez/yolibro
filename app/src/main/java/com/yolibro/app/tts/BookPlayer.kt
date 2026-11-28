@@ -1,0 +1,141 @@
+package com.yolibro.app.tts
+
+import android.util.Log
+import com.yolibro.app.data.AppDatabase
+import com.yolibro.app.data.BookFiles
+import com.yolibro.app.epub.BookNavigation
+import com.yolibro.app.epub.EpubReader
+import com.yolibro.app.ui.reader.ArticleHtml
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+
+/**
+ * Reads books aloud: gives [speaker] one chapter at a time (the same paragraphs the
+ * reader numbers on screen), goes on to the next chapter by itself (also with the
+ * screen off), and saves the place being read (chapter, paragraph, character) so the
+ * book reopens there.
+ *
+ * The speaker's articleId is the book's id and its contentKey the chapter's spine
+ * index, so screens can tell what is being read.
+ */
+class BookPlayer(
+    private val speaker: ArticleSpeaker,
+    private val db: AppDatabase,
+    private val files: BookFiles,
+    private val scope: CoroutineScope,
+) {
+    private class Open(val bookId: Long, val title: String, val language: String?, val reader: EpubReader) {
+        val nav = BookNavigation(reader.book)
+
+        /** Numbered paragraphs (title included) of each chapter read, for progress. */
+        val paragraphCounts = HashMap<Int, Int>()
+    }
+
+    /** The book being read aloud; only touched under the lock. */
+    private var open: Open? = null
+    private val lock = Any()
+
+    init {
+        speaker.onFinished = ::nextChapter
+        // Save the place whenever reading moves to another paragraph, pauses or stops.
+        scope.launch {
+            speaker.state
+                .map { s -> Place(s.articleId, s.contentKey?.toIntOrNull(), s.paragraph, s.paragraphOffset, s.status) }
+                .distinctUntilChanged { a, b -> a.sameSpot(b) }
+                .collect { save(it) }
+        }
+    }
+
+    /** Starts reading book [bookId] at chapter [chapter] (spine index), paragraph and character. */
+    suspend fun play(bookId: Long, chapter: Int, paragraph: Int, offset: Int) {
+        val book = db.books().byId(bookId) ?: return
+        val o = withContext(Dispatchers.IO) {
+            synchronized(lock) {
+                open?.takeIf { it.bookId == bookId } ?: run {
+                    open?.reader?.close()
+                    Open(bookId, book.title, book.language, EpubReader(files.bookFile(book))).also { open = it }
+                }
+            }
+        }
+        withContext(Dispatchers.Default) { speak(o, chapter, paragraph, offset) }
+    }
+
+    /** Reads [chapter] of [o] from [paragraph]/[offset]; false if it has nothing to read. */
+    private fun speak(o: Open, chapter: Int, paragraph: Int, offset: Int): Boolean {
+        val c = o.reader.book.chapters.getOrNull(chapter) ?: return false
+        val title = c.title.orEmpty()
+        val readable = ArticleHtml.readable(o.reader.chapterBody(chapter), title)
+        if (title.isBlank() && readable.paragraphs.isEmpty()) return false
+        synchronized(lock) { o.paragraphCounts[chapter] = readable.paragraphs.size + 1 }
+        val chapterName = o.nav.title(chapter)
+        speaker.play(
+            articleId = o.bookId,
+            title = title,
+            paragraphs = readable.paragraphs,
+            language = o.language,
+            sourceKey = "book:${o.bookId}",
+            contentKey = chapter.toString(),
+            subtitle = listOfNotNull(chapterName, "${o.nav.number(chapter)} of ${o.nav.count}").joinToString(" · "),
+            startParagraph = paragraph,
+            displayTitle = o.title,
+            startOffset = offset,
+        )
+        return true
+    }
+
+    /** The chapter ended: read the next one (skipping empty ones), or stop at the end of the book. */
+    private fun nextChapter(): Boolean {
+        val o = synchronized(lock) { open } ?: return false
+        var chapter = speaker.state.value.contentKey?.toIntOrNull() ?: return false
+        while (true) {
+            chapter = o.nav.next(chapter) ?: break
+            try {
+                if (speak(o, chapter, 0, 0)) return true
+            } catch (e: Exception) {
+                Log.w(TAG, "Couldn't read chapter $chapter", e)
+                return false
+            }
+        }
+        // End of the book.
+        val id = o.bookId
+        runBlocking { db.books().savePosition(id, lastChapter(o), Int.MAX_VALUE / 2, 0, 1f) }
+        return false
+    }
+
+    private fun lastChapter(o: Open) = o.reader.book.readingOrder.lastOrNull()?.index ?: 0
+
+    private data class Place(
+        val bookId: Long?,
+        val chapter: Int?,
+        val paragraph: Int,
+        val offset: Int,
+        val status: ArticleSpeaker.Status,
+    ) {
+        /**
+         * Close enough not to save again: same paragraph and status, and within the same
+         * [SAVE_EVERY_CHARS] (the offset moves every word; this saves every few seconds).
+         */
+        fun sameSpot(other: Place) = bookId == other.bookId && chapter == other.chapter &&
+            paragraph == other.paragraph && status == other.status &&
+            offset / SAVE_EVERY_CHARS == other.offset / SAVE_EVERY_CHARS
+    }
+
+    private suspend fun save(p: Place) {
+        val id = p.bookId ?: return
+        val chapter = p.chapter ?: return
+        if (p.status == ArticleSpeaker.Status.IDLE) return
+        val o = synchronized(lock) { open }?.takeIf { it.bookId == id } ?: return
+        val count = synchronized(lock) { o.paragraphCounts[chapter] } ?: 0
+        db.books().savePosition(id, chapter, p.paragraph, p.offset, o.nav.progress(chapter, p.paragraph, count))
+    }
+
+    private companion object {
+        const val TAG = "BookPlayer"
+        const val SAVE_EVERY_CHARS = 120
+    }
+}

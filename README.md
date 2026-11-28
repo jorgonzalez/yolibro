@@ -24,9 +24,11 @@ Early work, not yet released. What works so far:
   the book with Back to return, web links in the browser. Pages never go online.
 - Each book remembers its place (chapter and paragraph at the top of the screen) and
   reopens there; the library shows each book's progress.
+- Read aloud: from the place shown or where listening stopped, following the text on
+  screen, chapter after chapter, also with the screen off; voice language, speed, back
+  a sentence / next sentence, pause and stop, also from the lock screen.
 
-Coming next, in order: reading aloud
-through chapters.
+Coming next: fixes from testing with real books, and a first release.
 
 Only DRM-free EPUB files are supported.
 

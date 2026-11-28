@@ -6,6 +6,7 @@ import com.yolibro.app.data.BookFiles
 import com.yolibro.app.data.Library
 import com.yolibro.app.settings.AppSettings
 import com.yolibro.app.tts.ArticleSpeaker
+import com.yolibro.app.tts.BookPlayer
 import com.yolibro.app.tts.ReadAloudService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,9 @@ class YoLibroApp : Application() {
 
     /** One reader for the whole app, so listening survives moving between screens. */
     val speaker: ArticleSpeaker by lazy { ArticleSpeaker(this) { settings.ttsLanguages.value } }
+
+    /** Reads books aloud, chapter after chapter, saving the place as it goes. */
+    val bookPlayer: BookPlayer by lazy { BookPlayer(speaker, database, bookFiles, appScope) }
 
     /** For short jobs that must finish even if the screen that started them closes. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

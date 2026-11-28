@@ -106,4 +106,34 @@ class SpeechTextTest {
             ),
         )
     }
+
+    private val para = listOf("One two. Three four five six seven. Eight.", "Nine ten. Eleven.")
+
+    @Test
+    fun sentenceStartsIncludeZero() {
+        assertEquals(listOf(0, 9, 36), SpeechText.sentenceStarts(para[0]))
+    }
+
+    @Test
+    fun backRestartsTheSentenceBeingRead() {
+        // In the middle of "Three four five six seven." (starts at 9).
+        assertEquals(SpeechText.Spot(0, 9), SpeechText.previousSentence(para, SpeechText.Spot(0, 30)))
+    }
+
+    @Test
+    fun backJustAfterAStartGoesToThePreviousSentence() {
+        assertEquals(SpeechText.Spot(0, 0), SpeechText.previousSentence(para, SpeechText.Spot(0, 12)))
+        // Start of the second chunk: the last sentence of the first one.
+        assertEquals(SpeechText.Spot(0, 36), SpeechText.previousSentence(para, SpeechText.Spot(1, 2)))
+        // Very start: stays.
+        assertEquals(SpeechText.Spot(0, 0), SpeechText.previousSentence(para, SpeechText.Spot(0, 0)))
+    }
+
+    @Test
+    fun forwardGoesToTheNextSentenceOrChunk() {
+        assertEquals(SpeechText.Spot(0, 9), SpeechText.nextSentence(para, SpeechText.Spot(0, 0)))
+        assertEquals(SpeechText.Spot(1, 0), SpeechText.nextSentence(para, SpeechText.Spot(0, 37)))
+        assertEquals(SpeechText.Spot(1, 10), SpeechText.nextSentence(para, SpeechText.Spot(1, 3)))
+        assertEquals(null, SpeechText.nextSentence(para, SpeechText.Spot(1, 12)))
+    }
 }
