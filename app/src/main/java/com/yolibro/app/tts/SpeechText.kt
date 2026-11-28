@@ -90,6 +90,26 @@ object SpeechText {
         return if (at.chunk + 1 < chunks.size) Spot(at.chunk + 1, 0) else null
     }
 
+    /**
+     * Where "previous paragraph" goes from [at], given each chunk's paragraph
+     * ([chunkParagraph]) and where in it the chunk starts ([chunkStart]): the start of the
+     * paragraph being read, or, within [restartChars] of its start, the start of the one
+     * before.
+     */
+    fun previousParagraph(chunkParagraph: IntArray, chunkStart: IntArray, at: Spot, restartChars: Int = 12): Spot {
+        val p = chunkParagraph.getOrNull(at.chunk) ?: return at
+        val inParagraph = chunkStart[at.chunk] + at.offset
+        val target = if (inParagraph > restartChars) p else chunkParagraph.filter { it < p }.maxOrNull() ?: p
+        return Spot(chunkParagraph.indexOfFirst { it == target }, 0)
+    }
+
+    /** Where "next paragraph" goes from [at]: the next paragraph's start; null past the last one. */
+    fun nextParagraph(chunkParagraph: IntArray, at: Spot): Spot? {
+        val p = chunkParagraph.getOrNull(at.chunk) ?: return null
+        val next = chunkParagraph.indexOfFirst { it > p }
+        return if (next >= 0) Spot(next, 0) else null
+    }
+
     private fun hardSplit(s: String, max: Int): List<String> {
         if (s.length <= max) return listOf(s)
         val parts = mutableListOf<String>()

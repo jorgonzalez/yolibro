@@ -136,4 +136,28 @@ class SpeechTextTest {
         assertEquals(SpeechText.Spot(1, 10), SpeechText.nextSentence(para, SpeechText.Spot(1, 3)))
         assertEquals(null, SpeechText.nextSentence(para, SpeechText.Spot(1, 12)))
     }
+
+    // Chunks: 0 = paragraph 0 (title), 1-2 = paragraph 1 (split; second part starts at 3000), 3 = paragraph 2.
+    private val chunkParagraph = intArrayOf(0, 1, 1, 2)
+    private val chunkStart = intArrayOf(0, 0, 3000, 0)
+
+    @Test
+    fun backAParagraphRestartsTheOneBeingRead() {
+        // Deep into paragraph 1 (its second chunk): back to its first chunk.
+        assertEquals(SpeechText.Spot(1, 0), SpeechText.previousParagraph(chunkParagraph, chunkStart, SpeechText.Spot(2, 5)))
+        assertEquals(SpeechText.Spot(3, 0), SpeechText.previousParagraph(chunkParagraph, chunkStart, SpeechText.Spot(3, 40)))
+    }
+
+    @Test
+    fun backAParagraphJustAfterItsStartGoesToThePreviousOne() {
+        assertEquals(SpeechText.Spot(1, 0), SpeechText.previousParagraph(chunkParagraph, chunkStart, SpeechText.Spot(3, 3)))
+        assertEquals(SpeechText.Spot(0, 0), SpeechText.previousParagraph(chunkParagraph, chunkStart, SpeechText.Spot(0, 0)))
+    }
+
+    @Test
+    fun nextParagraphSkipsTheRestOfALongOne() {
+        assertEquals(SpeechText.Spot(3, 0), SpeechText.nextParagraph(chunkParagraph, SpeechText.Spot(1, 0)))
+        assertEquals(SpeechText.Spot(1, 0), SpeechText.nextParagraph(chunkParagraph, SpeechText.Spot(0, 0)))
+        assertNull(SpeechText.nextParagraph(chunkParagraph, SpeechText.Spot(3, 0)))
+    }
 }

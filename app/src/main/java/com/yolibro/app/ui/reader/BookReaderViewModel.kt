@@ -194,6 +194,19 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
         }
     }
 
+    /**
+     * A tap on paragraph [index] of the chapter shown: reads aloud from there, jumping
+     * to it if this chapter is already being read.
+     */
+    fun readFromParagraph(index: Int) {
+        val s = app.speaker.state.value
+        val sameChapter = readingThisBook(s) && s.contentKey == state.value.chapter.toString()
+        if (sameChapter && app.speaker.readFromParagraph(index)) return
+        paragraph = index
+        charOffset = 0
+        listen()
+    }
+
     /** Reads aloud from the paragraph at the top of the screen (from the exact word, if listening stopped there). */
     private fun listen() {
         val chapter = state.value.chapter
@@ -220,6 +233,8 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
     fun stopReading() = app.speaker.stop()
     fun previousSentence() = app.speaker.previousSentence()
     fun nextSentence() = app.speaker.nextSentence()
+    fun previousParagraph() = app.speaker.previousParagraph()
+    fun nextParagraph() = app.speaker.nextParagraph()
     fun faster() = app.speaker.faster()
     fun slower() = app.speaker.slower()
     fun setLanguage(lang: String) = app.speaker.setLanguage(lang)

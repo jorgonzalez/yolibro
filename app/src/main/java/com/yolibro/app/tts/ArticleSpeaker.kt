@@ -189,6 +189,47 @@ class ArticleSpeaker(
         }
     }
 
+    /**
+     * Reads on from the start of [paragraph] (as numbered in [play]: 0 is the title),
+     * resuming if paused. False if nothing is being read or there's no such paragraph.
+     */
+    fun readFromParagraph(paragraph: Int): Boolean {
+        val s = _state.value
+        if (!s.isActive) return false
+        val chunk = chunkParagraph.indexOfFirst { it == paragraph }.takeIf { it >= 0 } ?: return false
+        when (s.status) {
+            Status.SPEAKING -> jumpTo(SpeechText.Spot(chunk, 0))
+            Status.PAUSED -> {
+                jumpTo(SpeechText.Spot(chunk, 0))
+                resume()
+            }
+            Status.PREPARING, Status.IDLE -> return false
+        }
+        return true
+    }
+
+    /** Back to the start of the paragraph being read (or the one before, if it just began). */
+    fun previousParagraph() {
+        val s = _state.value
+        if (!s.isActive || chunks.isEmpty()) return
+        val at = SpeechText.Spot(s.position, if (s.status == Status.PAUSED) resumeOffset else spokenOffset)
+        jumpTo(SpeechText.previousParagraph(chunkParagraph, chunkStart, at))
+    }
+
+    /** On to the next paragraph; past the last one, to whatever comes next ([onFinished]). */
+    fun nextParagraph() {
+        val s = _state.value
+        if (!s.isActive || chunks.isEmpty()) return
+        val next = SpeechText.nextParagraph(chunkParagraph, SpeechText.Spot(s.position, 0))
+        if (next != null) {
+            jumpTo(next)
+        } else {
+            session++
+            tts?.stop()
+            finished()
+        }
+    }
+
     /** Reading moves to [spot]: speaking from there, or (paused) ready to resume there. */
     private fun jumpTo(spot: SpeechText.Spot) {
         val s = _state.value

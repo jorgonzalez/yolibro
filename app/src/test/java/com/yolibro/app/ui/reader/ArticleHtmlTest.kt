@@ -31,4 +31,11 @@ class ArticleHtmlTest {
     fun builtPagesCarryTheZoomToken() {
         assert(ArticleHtml.sample().contains("--yr-zoom: ${ArticleHtml.ZOOM_TOKEN}"))
     }
+
+    @Test
+    fun tapAddressesCarryTheParagraph() {
+        assertEquals(7, ArticleHtml.tappedParagraph("yolibro-tap:7"))
+        assertEquals(null, ArticleHtml.tappedParagraph("https://book.yolibro.invalid/a.xhtml"))
+        assertEquals(null, ArticleHtml.tappedParagraph("yolibro-tap:x"))
+    }
 }
