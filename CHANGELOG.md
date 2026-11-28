@@ -6,6 +6,9 @@ build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Each read-aloud language keeps its own speed: speeding up the Spanish voice doesn't
+  change the English one. Switching language switches to that language's speed (a
+  language never adjusted starts at the speed used so far).
 - Bookmark: tap the page's top-right corner to fold it over like a dog-eared page and
   bookmark that page (one bookmark per book; a new one replaces it). The corner shows
   folded whenever you're on the bookmarked page; tap it again to remove the bookmark
