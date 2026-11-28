@@ -10,6 +10,7 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,8 +55,11 @@ internal fun ArticleWebView(
     follow: Boolean = true,
     onUserScroll: () -> Unit = {},
     onDoubleTap: (() -> Unit)? = null,
+    /** Answers the page's requests (images of a book); null lets the WebView load them. */
+    resources: ((WebResourceRequest) -> WebResourceResponse?)? = null,
 ) {
     val linkHandler by rememberUpdatedState(onLinkClick)
+    val resourceHandler by rememberUpdatedState(resources)
     val userScroll by rememberUpdatedState(onUserScroll)
     val doubleTap by rememberUpdatedState(onDoubleTap)
     // Survives recompositions: whether the page has loaded, and the last call made.
@@ -87,6 +91,9 @@ internal fun ArticleWebView(
                         }
                         return true
                     }
+
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                        resourceHandler?.invoke(request)
 
                     override fun onPageFinished(view: WebView, url: String?) {
                         // The size may have changed while the page was loading.

@@ -16,9 +16,12 @@ internal object ArticleHtml {
     fun readable(bodyHtml: String, title: String): Html.Readable =
         Html.readable(withoutRepeatedTitle(bodyHtml, title), firstIndex = 1)
 
-    /** A page with [title], a [meta] line and [bodyHtml] (raw; numbered here). */
-    fun build(title: String, meta: List<String>, bodyHtml: String, language: String?): String =
-        page(title, meta, readable(bodyHtml, title).html, language)
+    /**
+     * A page with [title] (none shown when blank), a [meta] line and [bodyHtml] (raw;
+     * numbered here). [scrollTo]: id of an element to show once loaded (a link's #fragment).
+     */
+    fun build(title: String, meta: List<String>, bodyHtml: String, language: String?, scrollTo: String? = null): String =
+        page(title, meta, readable(bodyHtml, title).html, language, scrollTo)
 
     /** A short made-up article, to preview the text size in Options. */
     fun sample(): String = page(
@@ -45,7 +48,7 @@ internal object ArticleHtml {
     }
 
     /** [body]: already prepared by [readable] (or our own placeholder). */
-    private fun page(title: String, meta: List<String>, body: String, language: String?): String {
+    private fun page(title: String, meta: List<String>, body: String, language: String?, scrollTo: String? = null): String {
         val metaLine = meta.joinToString(" · ") { Html.escape(it) }
         val lang = language?.let { " lang=\"${Html.escape(it)}\"" }.orEmpty()
 
@@ -61,11 +64,12 @@ internal object ArticleHtml {
             <body>
             <header>
               <p class="meta">$metaLine</p>
-              <h1 ${Html.PARAGRAPH_ATTR}="0">${Html.escape(title)}</h1>
+              ${if (title.isBlank()) "" else "<h1 ${Html.PARAGRAPH_ATTR}=\"0\">${Html.escape(title)}</h1>"}
             </header>
             <article>
             $body
             </article>
+            ${scrollTo?.let { scrollScript(it) }.orEmpty()}
             </body>
             </html>
         """.trimIndent()
@@ -126,6 +130,13 @@ internal object ArticleHtml {
 
     fun zoomScript(percent: Int): String =
         "document.documentElement.style.setProperty('--yr-zoom', '${zoomValue(percent)}')"
+
+    /** Scrolls to the element with [id] once the page has loaded. */
+    private fun scrollScript(id: String): String {
+        val js = id.replace("\\", "\\\\").replace("'", "\\'").replace("<", "\\x3c")
+        return "<script>window.addEventListener('load', function () { " +
+            "var e = document.getElementById('$js'); if (e) e.scrollIntoView(); });</script>"
+    }
 
     private val SCRIPT = """
         var yrEl = null;

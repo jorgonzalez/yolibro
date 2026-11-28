@@ -17,6 +17,9 @@ interface BookDao {
     @Query("SELECT * FROM books WHERE sha256 = :sha256")
     suspend fun bySha256(sha256: String): Book?
 
+    @Query("UPDATE books SET lastOpenedAt = :at WHERE id = :id")
+    suspend fun markOpened(id: Long, at: Long)
+
     @Insert
     suspend fun insert(book: Book): Long
 

@@ -16,3 +16,9 @@ build records its commit id; both show under About in Options.
   Each book shows its cover (or its title on a card), author and progress, most
   recently read first. Adding a book that's already there says so instead of
   copying it twice; a long press removes a book.
+- Reader: tap a book to read it, one chapter at a time, in the app's dark style and
+  your chosen text size, with the book's own images. **Contents** jumps to any
+  chapter or section; **Previous** / **Next** move between chapters. Links inside
+  the book (footnotes, cross-references) open where they point, and Back returns to
+  where you were; web links open in the browser. Books never load anything from the
+  internet.
