@@ -6,6 +6,11 @@ build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Bookmark: tap the page's top-right corner to fold it over like a dog-eared page and
+  bookmark that page (one bookmark per book; a new one replaces it). The corner shows
+  folded whenever you're on the bookmarked page; tap it again to remove the bookmark
+  (with Undo). **Go to bookmark** is at the top of Contents, and Back returns to where
+  you were.
 - Reading aloud pauses between paragraphs (twice as long after a chapter's title), so
   the end of a paragraph can be heard. Options › Pause between paragraphs: None,
   Short, Medium (default), Long or Very long.

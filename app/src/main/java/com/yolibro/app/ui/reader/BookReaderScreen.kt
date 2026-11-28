@@ -29,6 +29,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.Bookmark
 import kotlinx.coroutines.delay
 import com.yolibro.app.tts.SleepTimer
 import androidx.compose.runtime.produceState
@@ -88,6 +94,7 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
         }
     }
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(speech.error) {
         speech.error?.let {
             snackbar.showSnackbar(it)
@@ -121,7 +128,7 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
                     }
                 },
                 actions = {
-                    if (state.toc.isNotEmpty()) {
+                    if (state.toc.isNotEmpty() || state.bookmark != null) {
                         IconButton(onClick = { showContents = true }) {
                             Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Contents")
                         }
@@ -216,6 +223,24 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
                     },
                 )
             }
+            if (html != null && state.error == null) {
+                DogEar(
+                    folded = state.onBookmarkedPage,
+                    onToggle = {
+                        val removed = vm.toggleBookmark()
+                        scope.launch {
+                            snackbar.currentSnackbarData?.dismiss()
+                            if (removed != null) {
+                                val undo = snackbar.showSnackbar("Bookmark removed", actionLabel = "Undo", duration = SnackbarDuration.Short)
+                                if (undo == SnackbarResult.ActionPerformed) vm.restoreBookmark(removed)
+                            } else {
+                                snackbar.showSnackbar("Page bookmarked", duration = SnackbarDuration.Short)
+                            }
+                        }
+                    },
+                    modifier = Modifier.align(Alignment.TopEnd),
+                )
+            }
             if (state.loading && state.error == null) {
                 LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
             }
@@ -225,6 +250,11 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
     if (showContents) {
         ModalBottomSheet(onDismissRequest = { showContents = false }) {
             Contents(
+                bookmarkTitle = state.bookmark?.let { state.bookmarkTitle ?: "Bookmarked page" },
+                onBookmark = {
+                    showContents = false
+                    vm.goToBookmark()
+                },
                 toc = state.toc,
                 currentPath = state.chapterPath,
                 currentStartId = state.chapterStartId,
@@ -238,7 +268,14 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
 }
 
 @Composable
-private fun Contents(toc: List<TocEntry>, currentPath: String, currentStartId: String?, onPick: (TocEntry) -> Unit) {
+private fun Contents(
+    bookmarkTitle: String?,
+    onBookmark: () -> Unit,
+    toc: List<TocEntry>,
+    currentPath: String,
+    currentStartId: String?,
+    onPick: (TocEntry) -> Unit,
+) {
     // The entry for the chapter shown: the one pointing at its start, or else the first
     // one pointing into its file.
     val current = toc.indexOfFirst { it.path == currentPath && it.fragment == currentStartId && currentStartId != null }
@@ -249,6 +286,26 @@ private fun Contents(toc: List<TocEntry>, currentPath: String, currentStartId: S
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
     )
+    if (bookmarkTitle != null) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onBookmark)
+                .padding(horizontal = 24.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Default.Bookmark, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.padding(start = 16.dp)) {
+                Text("Go to bookmark", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    bookmarkTitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        HorizontalDivider()
+    }
     LazyColumn(state = listState, modifier = Modifier.navigationBarsPadding()) {
         itemsIndexed(toc) { i, entry ->
             val isCurrent = i == current

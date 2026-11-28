@@ -52,9 +52,17 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
         /** Address the page is loaded under (the chapter file's), for relative links. */
         val baseUrl: String = "",
         val toc: List<TocEntry> = emptyList(),
+        /** The paragraph at the top of the screen (-1 until known), to fold the corner on the bookmarked page. */
+        val topParagraph: Int = -1,
+        /** The book's one bookmark (chapter, paragraph), and that chapter's name. */
+        val bookmark: Pair<Int, Int>? = null,
+        val bookmarkTitle: String? = null,
         /** Back returns to the chapter a link or the contents came from (not leaving the book). */
         val canGoBack: Boolean = false,
-    )
+    ) {
+        /** Whether the page shown is the bookmarked one (its top paragraph is the bookmark's). */
+        val onBookmarkedPage get() = bookmark != null && bookmark.first == chapter && bookmark.second == topParagraph
+    }
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -104,6 +112,7 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
                 app.database.books().markOpened(bookId, System.currentTimeMillis())
                 val saved = row.chapterIndex.takeIf { it in opened.book.chapters.indices }
                 charOffset = row.charOffset
+                setBookmarkState(row.bookmarkChapter?.let { c -> row.bookmarkParagraph?.let { c to it } })
                 if (saved != null) show(saved, paragraph = row.paragraph, keepOffset = true) else show(nav!!.first)
                 followSpeech()
             } catch (e: EpubException) {
@@ -242,10 +251,47 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
     fun readingLanguages() = app.speaker.readingLanguages()
     fun clearSpeechError() = app.speaker.clearError()
 
+    private fun setBookmarkState(mark: Pair<Int, Int>?) {
+        _state.update { it.copy(bookmark = mark, bookmarkTitle = mark?.let { (c, _) -> nav?.title(c) }) }
+    }
+
+    /**
+     * The folded corner: bookmarks the page shown (replacing the book's bookmark), or,
+     * on the bookmarked page, removes it. Returns the bookmark removed, for Undo.
+     */
+    fun toggleBookmark(): Pair<Int, Int>? {
+        val s = state.value
+        if (s.topParagraph < 0 || !pageReady) return null
+        val removed = if (s.onBookmarkedPage) s.bookmark else null
+        val mark = if (removed != null) null else s.chapter to s.topParagraph
+        setBookmarkState(mark)
+        app.appScope.launch { app.database.books().setBookmark(bookId, mark?.first, mark?.second) }
+        return removed
+    }
+
+    /** Puts back a bookmark removed by [toggleBookmark]. */
+    fun restoreBookmark(mark: Pair<Int, Int>) {
+        setBookmarkState(mark)
+        app.appScope.launch { app.database.books().setBookmark(bookId, mark.first, mark.second) }
+    }
+
+    /** Opens the bookmarked page; Back returns here. */
+    fun goToBookmark() {
+        val (chapter, at) = state.value.bookmark ?: return
+        if (chapter != state.value.chapter || at != paragraph) {
+            history.addLast(state.value.chapter to paragraph)
+            if (history.size > MAX_HISTORY) history.removeFirst()
+        }
+        show(chapter, paragraph = at)
+        _state.update { it.copy(topParagraph = at) }
+    }
+
     /** The paragraph now at the top of the screen ([ArticleHtml.AT_END]: scrolled to the end). */
     fun onTopParagraph(top: Int) {
-        // While listening, the place is the speaker's (the page follows it on its own).
         if (!pageReady) return
+        val shown = if (top >= ArticleHtml.AT_END) paragraphCount else top
+        if (shown != state.value.topParagraph) _state.update { it.copy(topParagraph = shown) }
+        // While listening, the place is the speaker's (the page follows it on its own).
         if (readingThisBook()) {
             topWhenListening = top
             return
@@ -282,6 +328,8 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
         loadJob?.cancel()
         pageReady = false
         this.paragraph = paragraph
+        // Where the page will open (a #fragment: unknown until the page says).
+        _state.update { it.copy(topParagraph = if (fragment == null) paragraph else -1) }
         if (!keepOffset) charOffset = 0
         _state.update {
             it.copy(
