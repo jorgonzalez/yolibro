@@ -1,0 +1,402 @@
+package com.yolibro.app.tts
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import java.util.Locale
+
+/**
+ * Reads one article at a time with Android's TextToSpeech. App-wide (lives in the
+ * Application), so reading continues while the user moves around the app.
+ */
+class ArticleSpeaker(
+    context: Context,
+    /** Ids of the read-aloud languages turned on in Options ([TtsLanguages]). */
+    private val enabledLanguages: () -> Set<String> = { TtsLanguages.DEFAULT_ENABLED },
+) {
+
+    enum class Status { IDLE, PREPARING, SPEAKING, PAUSED }
+
+    data class State(
+        val status: Status = Status.IDLE,
+        val articleId: Long? = null,
+        val title: String = "",
+        /** 0-based index of the chunk being read, and how many there are. */
+        val position: Int = 0,
+        val total: Int = 0,
+        /** Shown once by the UI when something went wrong, e.g. no Spanish voice. */
+        val error: String? = null,
+        /** Set when reading a web page opened in the app rather than a stored article. */
+        val pageUrl: String? = null,
+        /** Id of the voice being used ([TtsLanguages]): "es", "en", "pt-BR"... */
+        val language: String = "en",
+        /**
+         * The paragraph being read, as an index into title + paragraphs given to [play]
+         * (0 is the title), and how far into it (0..1, by characters). Lets the reader
+         * show and follow the text being read.
+         */
+        val paragraph: Int = 0,
+        val paragraphProgress: Float = 0f,
+        /** Which version of the text is being read (e.g. "cleaned" or "feed"), as given to [play]. */
+        val contentKey: String? = null,
+    ) {
+        val isActive get() = articleId != null && status != Status.IDLE
+    }
+
+    private val appContext = context.applicationContext
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state
+
+    private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val _rate = MutableStateFlow(prefs.getFloat(KEY_RATE, SpeechRate.NORMAL))
+    /** Speech speed, kept across articles and app restarts. */
+    val rate: StateFlow<Float> = _rate
+
+    private val _voices = MutableStateFlow<Set<String>?>(null)
+
+    /**
+     * Ids of the [TtsLanguages] this phone has a voice for; null until the speech engine
+     * has been asked ([checkVoices], or the first time something is read).
+     */
+    val voices: StateFlow<Set<String>?> = _voices
+
+    private var tts: TextToSpeech? = null
+    private var engineReady = false
+    /** Runs once the engine has initialized. */
+    private var pendingStart: (() -> Unit)? = null
+
+    private var chunks: List<String> = emptyList()
+    /** For each chunk: its paragraph (index into title + paragraphs), and where in it it starts. */
+    private var chunkParagraph = IntArray(0)
+    private var chunkStart = IntArray(0)
+    private var paragraphLength = IntArray(0)
+    /**
+     * Character offset, within the chunk being read, of the word being spoken (from
+     * onRangeStart). Lets a speed change or pause continue near where the listener is,
+     * instead of from the start of the chunk. Stays 0 on engines that don't report it.
+     */
+    @Volatile private var spokenOffset = 0
+    /** Identifies where the text comes from ("feed:12", "site:elplural.com"), for language choices. */
+    private var sourceKey: String? = null
+    /** Where to continue after a pause: chunk offset of the interrupted sentence/word. */
+    private var resumeOffset = 0
+    private var locale: Locale = Locale.getDefault()
+    /** Bumped on every start/stop so callbacks from an older run are ignored. */
+    @Volatile private var session = 0
+
+    /**
+     * Starts reading [paragraphs] (title first) in [language] (a detected or declared
+     * language such as "es" or "pt", a voice id like "pt-BR", or null for the device
+     * default), among the languages turned on. Replaces whatever was being read.
+     * [pageUrl] marks a web page (not a stored article), so the UI can link back to it.
+     */
+    fun play(
+        articleId: Long,
+        title: String,
+        paragraphs: List<String>,
+        language: String?,
+        pageUrl: String? = null,
+        sourceKey: String? = null,
+        contentKey: String? = null,
+    ) {
+        val all = listOf(title) + paragraphs
+        // Chunks never span paragraphs (long ones are split), so each chunk maps to one.
+        val pieces = all.flatMapIndexed { i, p ->
+            var start = 0
+            SpeechText.chunks(listOf(p)).map { c ->
+                val at = p.indexOf(c.take(40), start).takeIf { it >= 0 } ?: start
+                start = at + c.length
+                Triple(i, at, c)
+            }
+        }
+        val text = pieces.map { it.third }
+        if (text.isEmpty()) return
+        session++
+        chunks = text
+        chunkParagraph = pieces.map { it.first }.toIntArray()
+        chunkStart = pieces.map { it.second }.toIntArray()
+        paragraphLength = all.map { it.length.coerceAtLeast(1) }.toIntArray()
+        this.sourceKey = sourceKey
+        // A language the user picked for this source wins over detection; then the
+        // detected one, the phone's own language, and else the first one turned on.
+        val choices = readingLanguages()
+        val sample = all.joinToString("\n").take(20_000)
+        val lang = sourceKey?.let { prefs.getString(KEY_LANG_PREFIX + it, null) }?.takeIf { it in choices }
+            ?: TtsLanguages.voiceFor(language, choices, sample)
+            ?: TtsLanguages.voiceFor(Locale.getDefault().language, choices, sample)
+            ?: choices.firstOrNull { it == "en" }
+            ?: choices.first()
+        locale = localeFor(lang)
+        _state.value = State(
+            Status.PREPARING, articleId, title, 0, text.size, pageUrl = pageUrl, language = lang,
+            contentKey = contentKey,
+        )
+        withEngine { speakFrom(0) }
+    }
+
+    fun pause() {
+        val s = _state.value
+        if (s.status != Status.SPEAKING) return
+        session++ // the stop below triggers callbacks we don't want to act on
+        tts?.stop()
+        resumeOffset = currentResumePoint(s.position)
+        _state.update { it.copy(status = Status.PAUSED) }
+    }
+
+    /** Continues from the sentence (or word) that was interrupted. */
+    fun resume() {
+        val s = _state.value
+        if (s.status != Status.PAUSED) return
+        session++
+        _state.update { it.copy(status = Status.PREPARING) }
+        val offset = resumeOffset
+        withEngine { speakFrom(s.position, offset) }
+    }
+
+    fun stop() {
+        session++
+        pendingStart = null
+        tts?.stop()
+        _state.value = State()
+    }
+
+    fun faster() = setRate(SpeechRate.faster(_rate.value))
+
+    fun slower() = setRate(SpeechRate.slower(_rate.value))
+
+    private fun setRate(value: Float) {
+        if (value == _rate.value) return
+        _rate.value = value
+        prefs.edit().putFloat(KEY_RATE, value).apply()
+        // Engines apply a new rate only to text queued after it, so re-queue from the
+        // sentence being read (or the word, in a very long sentence) at the new speed.
+        val s = _state.value
+        if (s.status == Status.SPEAKING && engineReady) {
+            val offset = currentResumePoint(s.position)
+            session++
+            tts?.stop()
+            speakFrom(s.position, offset)
+        }
+    }
+
+    /**
+     * Reads on in language [lang] (a voice id), from the current sentence, and
+     * remembers the choice for this source (feed or website).
+     */
+    fun setLanguage(lang: String) {
+        val s = _state.value
+        if (!s.isActive || lang == s.language || TtsLanguages.byId(lang) == null) return
+        sourceKey?.let { prefs.edit().putString(KEY_LANG_PREFIX + it, lang).apply() }
+        locale = localeFor(lang)
+        _state.update { it.copy(language = lang) }
+        when (s.status) {
+            Status.SPEAKING -> if (engineReady) {
+                val offset = currentResumePoint(s.position)
+                session++
+                tts?.stop()
+                speakFrom(s.position, offset)
+            }
+            // Paused or starting: the new locale applies when speech (re)starts.
+            Status.PAUSED, Status.PREPARING, Status.IDLE -> Unit
+        }
+    }
+
+    private fun localeFor(lang: String): Locale = TtsLanguages.byId(lang)?.locale ?: Locale.US
+
+    /**
+     * The languages to choose from: those turned on that have a voice on this phone
+     * (all turned on while that isn't known yet), in [TtsLanguages.ALL] order.
+     */
+    fun readingLanguages(): List<String> {
+        val on = enabledLanguages()
+        val known = _voices.value
+        val usable = TtsLanguages.ALL.map { it.id }.filter { it in on && (known == null || it in known) }
+        return usable.ifEmpty { TtsLanguages.ALL.map { it.id }.filter { it in on }.ifEmpty { listOf("en") } }
+    }
+
+    /** The language of [text] among those to choose from (a base code like "pt"), or null. */
+    fun guessLanguage(text: String): String? {
+        val bases = readingLanguages().map { it.substringBefore('-') }.toSet()
+        return bases.singleOrNull() ?: LanguageGuess.guess(text, bases)
+    }
+
+    /** Asks the speech engine which voices this phone has (result in [voices]). */
+    fun checkVoices() {
+        if (engineReady) updateVoices() else startEngine()
+    }
+
+    private fun updateVoices() {
+        val engine = tts ?: return
+        // Installed voices only: engines also list voices they'd still have to download.
+        val installed = try {
+            engine.voices.orEmpty()
+                .filter { TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
+                .map { it.locale }
+        } catch (e: Exception) {
+            null
+        }
+        _voices.value = TtsLanguages.ALL.filter { lang ->
+            if (installed != null) {
+                installed.any { v ->
+                    v.language == lang.locale.language && (!lang.needsCountry || v.country == lang.locale.country)
+                }
+            } else {
+                // No voice list from this engine: ask per language instead.
+                val result = try {
+                    engine.isLanguageAvailable(lang.locale)
+                } catch (e: Exception) {
+                    TextToSpeech.LANG_NOT_SUPPORTED
+                }
+                result >= if (lang.needsCountry) TextToSpeech.LANG_COUNTRY_AVAILABLE else TextToSpeech.LANG_AVAILABLE
+            }
+        }.map { it.id }.toSet()
+        Log.d(TAG, "Voices on this phone: ${_voices.value}")
+    }
+
+    fun clearError() = _state.update { it.copy(error = null) }
+
+    private fun withEngine(action: () -> Unit) {
+        val engine = tts
+        if (engine != null && engineReady) {
+            action()
+            return
+        }
+        pendingStart = action
+        if (engine != null) return // still initializing
+        startEngine()
+    }
+
+    /** Creates the engine (once); runs [pendingStart] when it's ready. */
+    private fun startEngine() {
+        if (tts != null) return
+        tts = TextToSpeech(appContext) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                engineReady = true
+                tts?.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                tts?.setOnUtteranceProgressListener(listener)
+                updateVoices()
+                pendingStart?.invoke()
+                pendingStart = null
+            } else {
+                tts = null
+                pendingStart = null
+                fail("Text-to-speech isn't available on this device")
+            }
+        }
+    }
+
+    private fun currentResumePoint(index: Int): Int =
+        chunks.getOrNull(index)?.let { SpeechText.resumePoint(it, spokenOffset) } ?: 0
+
+    /** Queues chunk [index] from character [offset], then all following chunks. */
+    private fun speakFrom(index: Int, offset: Int = 0) {
+        val engine = tts ?: return
+        val result = engine.setLanguage(locale)
+        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            val name = TtsLanguages.byId(_state.value.language)?.name
+                ?: locale.getDisplayLanguage(Locale.ENGLISH)
+            fail("No $name voice installed. Add one in Android Settings › Text-to-speech.")
+            return
+        }
+        engine.setSpeechRate(_rate.value)
+        val run = session
+        // Nothing left in this chunk (interrupted on its last word): start at the next.
+        var first = index
+        var start = offset
+        if (chunks.getOrNull(first)?.substring(start.coerceAtMost(chunks[first].length))?.isBlank() == true) {
+            first++
+            start = 0
+        }
+        if (first >= chunks.size) {
+            session++
+            _state.value = State()
+            return
+        }
+        spokenOffset = start
+        Log.d(TAG, "Reading part ${first + 1}/${chunks.size} from character $start of ${chunks[first].length}")
+        for (i in first until chunks.size) {
+            val mode = if (i == first) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            val from = if (i == first) start else 0
+            engine.speak(chunks[i].substring(from), mode, null, "$run:$i:$from")
+        }
+        _state.update { at(it.copy(status = Status.SPEAKING), first, start) }
+    }
+
+    /** [s] positioned at character [offset] of chunk [index]. */
+    private fun at(s: State, index: Int, offset: Int): State {
+        val paragraph = chunkParagraph.getOrElse(index) { 0 }
+        val inParagraph = chunkStart.getOrElse(index) { 0 } + offset
+        val progress = (inParagraph.toFloat() / paragraphLength.getOrElse(paragraph) { 1 }).coerceIn(0f, 1f)
+        return s.copy(position = index, paragraph = paragraph, paragraphProgress = progress)
+    }
+
+    private fun fail(message: String) {
+        session++
+        _state.value = State(error = message)
+    }
+
+    private companion object {
+        const val TAG = "ArticleSpeaker"
+        const val PREFS = "speech"
+        const val KEY_RATE = "rate"
+        const val KEY_LANG_PREFIX = "lang:"
+    }
+
+    /** Utterance ids are "<session>:<chunk index>:<offset of the spoken text in the chunk>". */
+    private data class Utterance(val run: Int, val index: Int, val offset: Int)
+
+    private fun parse(id: String?): Utterance? {
+        val parts = id?.split(':') ?: return null
+        val run = parts.getOrNull(0)?.toIntOrNull() ?: return null
+        val index = parts.getOrNull(1)?.toIntOrNull() ?: return null
+        return Utterance(run, index, parts.getOrNull(2)?.toIntOrNull() ?: 0)
+    }
+
+    private val listener = object : UtteranceProgressListener() {
+        override fun onStart(utteranceId: String?) {
+            val (run, index, offset) = parse(utteranceId) ?: return
+            if (run != session) return
+            spokenOffset = offset
+            _state.update { at(it.copy(status = Status.SPEAKING), index, offset) }
+        }
+
+        /** The engine is about to speak text[start, end) of this utterance. */
+        override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+            val (run, index, offset) = parse(utteranceId) ?: return
+            if (run != session) return
+            spokenOffset = offset + start
+            // Progress moves the view along long paragraphs; per-word updates are cheap.
+            _state.update { if (it.status == Status.SPEAKING) at(it, index, offset + start) else it }
+        }
+
+        override fun onDone(utteranceId: String?) {
+            val (run, index, _) = parse(utteranceId) ?: return
+            if (run != session) return
+            if (index == chunks.lastIndex) {
+                session++
+                _state.value = State() // finished the article
+            }
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun onError(utteranceId: String?) {
+            val (run, _, _) = parse(utteranceId) ?: return
+            if (run == session) fail("Text-to-speech stopped with an error")
+        }
+
+        override fun onError(utteranceId: String?, errorCode: Int) {
+            val (run, _, _) = parse(utteranceId) ?: return
+            if (run == session) fail("Text-to-speech stopped with an error ($errorCode)")
+        }
+    }
+}

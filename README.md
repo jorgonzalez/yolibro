@@ -1,0 +1,35 @@
+# yolibro
+
+An Android EPUB reader that reads books aloud: a library of your books, each one
+remembering where you left it, the paragraph being read highlighted and followed on
+screen, and reading that carries on with the screen off.
+
+It is built on the read-aloud and reader code of
+[yoreader](https://github.com/jorgonzalez/yoreader), an RSS reader by the same author.
+
+## Current state
+
+Early work, not yet released. What works so far:
+
+- Options: book text size (with a live preview) and the read-aloud languages
+  (15 languages, as the phone's voices allow).
+
+Coming next, in order: opening EPUB files, the library, the reader, reading aloud
+through chapters, and remembering each book's position.
+
+Only DRM-free EPUB files are supported.
+
+## Build
+
+Android Studio, or from the command line (JDK 17 or 21):
+
+```
+./gradlew :app:assembleDebug        # app/build/outputs/apk/debug/yolibro-<version>-debug.apk
+./gradlew :app:testDebugUnitTest    # unit tests
+```
+
+Requires Android 8.0 (API 26) or newer.
+
+## License
+
+GPL-3.0, see [LICENSE](LICENSE).
