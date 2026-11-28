@@ -13,8 +13,11 @@ Early work, not yet released. What works so far:
 
 - Options: book text size (with a live preview) and the read-aloud languages
   (15 languages, as the phone's voices allow).
+- Reading EPUB 2 and EPUB 3 files (`epub/EpubReader`): details, cover, chapters in
+  reading order, table of contents (EPUB 3 nav or EPUB 2 NCX); DRM-protected books
+  are refused. Not wired to any screen yet.
 
-Coming next, in order: opening EPUB files, the library, the reader, reading aloud
+Coming next, in order: the library, the reader, reading aloud
 through chapters, and remembering each book's position.
 
 Only DRM-free EPUB files are supported.
