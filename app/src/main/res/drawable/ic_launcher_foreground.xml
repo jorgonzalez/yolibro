@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher icon foreground: an open book with a few lines of text. 108dp canvas;
-     the launcher mask shows roughly the central 72dp, and the book stays inside the
-     66dp safe zone. -->
+<!-- Launcher icon foreground: an open book wearing headphones (reading aloud). 108dp
+     canvas; the launcher mask shows roughly the central 72dp. Background: teal
+     (ic_launcher_background). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -11,19 +11,31 @@
     <!-- Pages -->
     <path
         android:fillColor="#F5EBDD"
-        android:pathData="M54,42 C47,38 38,37 31,38 L31,70 C38,69 47,70 54,74 Z" />
+        android:pathData="M54,56 C47,52 38,51 31,52 L31,80 C38,79 47,80 54,84 Z" />
     <path
         android:fillColor="#F5EBDD"
-        android:pathData="M54,42 C61,38 70,37 77,38 L77,70 C70,69 61,70 54,74 Z" />
+        android:pathData="M54,56 C61,52 70,51 77,52 L77,80 C70,79 61,80 54,84 Z" />
     <!-- Spine -->
     <path
-        android:pathData="M54,42 L54,74"
+        android:pathData="M54,56 L54,84"
         android:strokeWidth="1.2"
         android:strokeColor="#1E5F74" />
     <!-- Lines of text -->
     <path
-        android:pathData="M36,46 C40,45.5 45,46 49,47.5 M36,52 C40,51.5 45,52 49,53.5 M36,58 C40,57.5 45,58 49,59.5 M59,47.5 C63,46 68,45.5 72,46 M59,53.5 C63,52 68,51.5 72,52"
+        android:pathData="M36,60 C40,59.5 45,60 49,61.5 M36,66 C40,65.5 45,66 49,67.5 M36,72 C40,71.5 45,72 49,73.5 M59,61.5 C63,60 68,59.5 72,60 M59,67.5 C63,66 68,65.5 72,66"
         android:strokeWidth="1.6"
         android:strokeColor="#1E5F74"
         android:strokeLineCap="round" />
+    <!-- Headphones: band and ear cups -->
+    <path
+        android:pathData="M32,56 A22,22 0 0 1 76,56"
+        android:strokeWidth="4"
+        android:strokeColor="#F2A541"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#F2A541"
+        android:pathData="M30,52 h1 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-1 a4,4 0 0 1 -4,-4 v-8 a4,4 0 0 1 4,-4 z" />
+    <path
+        android:fillColor="#F2A541"
+        android:pathData="M77,52 h1 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-1 a4,4 0 0 1 -4,-4 v-8 a4,4 0 0 1 4,-4 z" />
 </vector>
