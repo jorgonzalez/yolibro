@@ -62,7 +62,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import com.yolibro.app.BuildConfig
+import com.yolibro.app.settings.ParagraphPause
 import com.yolibro.app.settings.TextZoom
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import com.yolibro.app.ui.reader.ArticleHtml
 import com.yolibro.app.ui.reader.ArticleWebView
 import com.yolibro.app.ui.reader.openExternal
@@ -83,6 +87,8 @@ fun OptionsScreen(
     voices: List<TtsLanguage>?,
     enabledLanguages: Set<String>,
     onSetLanguage: (id: String, on: Boolean) -> Unit,
+    paragraphPause: Int,
+    onSetParagraphPause: (Int) -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -161,6 +167,30 @@ fun OptionsScreen(
             HorizontalDivider(Modifier.padding(top = 16.dp))
             SectionTitle("Read-aloud languages")
             ReadAloudLanguages(voices, enabledLanguages, onSetLanguage)
+
+            HorizontalDivider(Modifier.padding(top = 8.dp))
+            SectionTitle("Pause between paragraphs")
+            Text(
+                "A silence after each paragraph when reading aloud (twice as long after a chapter's title).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            )
+            SingleChoiceSegmentedButtonRow(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            ) {
+                ParagraphPause.CHOICES.forEachIndexed { i, ms ->
+                    SegmentedButton(
+                        selected = ms == paragraphPause,
+                        onClick = { onSetParagraphPause(ms) },
+                        shape = SegmentedButtonDefaults.itemShape(i, ParagraphPause.CHOICES.size),
+                        icon = {},
+                        label = { Text(ParagraphPause.label(ms), maxLines = 1, style = MaterialTheme.typography.labelSmall) },
+                    )
+                }
+            }
 
             HorizontalDivider(Modifier.padding(top = 8.dp))
             SectionTitle("About")

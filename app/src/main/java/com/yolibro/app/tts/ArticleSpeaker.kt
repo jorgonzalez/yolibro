@@ -19,6 +19,8 @@ class ArticleSpeaker(
     context: Context,
     /** Ids of the read-aloud languages turned on in Options ([TtsLanguages]). */
     private val enabledLanguages: () -> Set<String> = { TtsLanguages.DEFAULT_ENABLED },
+    /** Silence between paragraphs, in ms (Options); applies from the next (re)start. */
+    private val paragraphPauseMs: () -> Int = { 0 },
 ) {
 
     enum class Status { IDLE, PREPARING, SPEAKING, PAUSED }
@@ -451,10 +453,14 @@ class ArticleSpeaker(
         }
         spokenOffset = start
         Log.d(TAG, "Reading part ${first + 1}/${chunks.size} from character $start of ${chunks[first].length}")
+        val pause = paragraphPauseMs()
         for (i in first until chunks.size) {
             val mode = if (i == first) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
             val from = if (i == first) start else 0
             engine.speak(chunks[i].substring(from), mode, null, "$run:$i:$from")
+            // A breath between paragraphs ("p" ids are ignored by the listener).
+            val silence = SpeechText.pauseAfter(chunkParagraph, i, pause)
+            if (silence > 0) engine.playSilentUtterance(silence.toLong(), TextToSpeech.QUEUE_ADD, "$run:$i:p")
         }
         _state.update { at(it.copy(status = Status.SPEAKING), first, start) }
     }
@@ -484,6 +490,7 @@ class ArticleSpeaker(
 
     private fun parse(id: String?): Utterance? {
         val parts = id?.split(':') ?: return null
+        if (parts.getOrNull(2) == "p") return null // a pause between paragraphs
         val run = parts.getOrNull(0)?.toIntOrNull() ?: return null
         val index = parts.getOrNull(1)?.toIntOrNull() ?: return null
         return Utterance(run, index, parts.getOrNull(2)?.toIntOrNull() ?: 0)

@@ -160,4 +160,14 @@ class SpeechTextTest {
         assertEquals(SpeechText.Spot(1, 0), SpeechText.nextParagraph(chunkParagraph, SpeechText.Spot(0, 0)))
         assertNull(SpeechText.nextParagraph(chunkParagraph, SpeechText.Spot(3, 0)))
     }
+
+    @Test
+    fun pausesGoBetweenParagraphsOnly() {
+        // chunkParagraph = 0 (title), 1, 1 (split paragraph), 2
+        assertEquals(1600, SpeechText.pauseAfter(chunkParagraph, 0, 800)) // after the title: double
+        assertEquals(0, SpeechText.pauseAfter(chunkParagraph, 1, 800)) // inside a paragraph
+        assertEquals(800, SpeechText.pauseAfter(chunkParagraph, 2, 800))
+        assertEquals(0, SpeechText.pauseAfter(chunkParagraph, 3, 800)) // after the last
+        assertEquals(0, SpeechText.pauseAfter(chunkParagraph, 0, 0)) // turned off
+    }
 }

@@ -6,6 +6,9 @@ build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Reading aloud pauses between paragraphs (twice as long after a chapter's title), so
+  the end of a paragraph can be heard. Options › Pause between paragraphs: None,
+  Short, Medium (default), Long or Very long.
 - Tap a paragraph to start reading aloud from it; while listening, a tap jumps there
   (and resumes, if paused). Taps on links still follow the link.
 - Back a paragraph / next paragraph buttons (« ») next to the sentence buttons: back
