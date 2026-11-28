@@ -6,18 +6,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.yolibro.app.YoLibroApp
 import com.yolibro.app.tts.TtsLanguages
 import com.yolibro.app.ui.library.LibraryScreen
 import com.yolibro.app.ui.options.OptionsScreen
+import com.yolibro.app.ui.reader.BookReaderScreen
+import com.yolibro.app.ui.reader.BookReaderViewModel
 
 private const val ROUTE_LIBRARY = "library"
 private const val ROUTE_OPTIONS = "options"
+private const val ROUTE_READER = "book/{${BookReaderViewModel.ARG_BOOK_ID}}"
 
-/** The app's screens: the library, and Options. */
+private fun readerRoute(bookId: Long) = "book/$bookId"
+
+/** The app's screens: the library, a book being read, and Options. */
 @Composable
 fun YoLibroRoot() {
     val context = LocalContext.current
@@ -27,9 +34,16 @@ fun YoLibroRoot() {
     NavHost(navController = navController, startDestination = ROUTE_LIBRARY) {
         composable(ROUTE_LIBRARY) {
             LibraryScreen(
-                onOpenBook = null, // the reader comes in the next stage
+                onOpenBook = { navController.navigate(readerRoute(it.id)) },
                 onOpenOptions = { navController.navigate(ROUTE_OPTIONS) },
             )
+        }
+
+        composable(
+            ROUTE_READER,
+            arguments = listOf(navArgument(BookReaderViewModel.ARG_BOOK_ID) { type = NavType.LongType }),
+        ) {
+            BookReaderScreen(onBack = { navController.popBackStack() })
         }
 
         composable(ROUTE_OPTIONS) {

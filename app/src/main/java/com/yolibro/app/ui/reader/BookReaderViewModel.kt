@@ -1,0 +1,172 @@
+package com.yolibro.app.ui.reader
+
+import android.app.Application
+import android.webkit.WebResourceResponse
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import com.yolibro.app.YoLibroApp
+import com.yolibro.app.epub.BookNavigation
+import com.yolibro.app.epub.BookUrls
+import com.yolibro.app.epub.EpubBook
+import com.yolibro.app.epub.EpubException
+import com.yolibro.app.epub.EpubReader
+import com.yolibro.app.epub.TocEntry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
+import java.net.URLConnection
+
+/**
+ * One open book: keeps its EPUB open while the reader is on screen, builds the page
+ * for the chapter shown, and serves the chapter's images to the page.
+ */
+class BookReaderViewModel(application: Application, saved: SavedStateHandle) : AndroidViewModel(application) {
+    private val app = application as YoLibroApp
+    private val bookId: Long = checkNotNull(saved.get<Long>(ARG_BOOK_ID))
+
+    data class UiState(
+        val loading: Boolean = true,
+        val error: String? = null,
+        val bookTitle: String = "",
+        /** Spine index of the chapter shown. */
+        val chapter: Int = 0,
+        /** Its file inside the book. */
+        val chapterPath: String = "",
+        val chapterTitle: String? = null,
+        val chapterNumber: Int = 0,
+        val chapterCount: Int = 0,
+        val hasPrevious: Boolean = false,
+        val hasNext: Boolean = false,
+        /** The page; null while the chapter is being prepared. */
+        val html: String? = null,
+        /** Address the page is loaded under (the chapter file's), for relative links. */
+        val baseUrl: String = "",
+        val toc: List<TocEntry> = emptyList(),
+        /** Back returns to the chapter a link or the contents came from (not leaving the book). */
+        val canGoBack: Boolean = false,
+    )
+
+    private val _state = MutableStateFlow(UiState())
+    val state: StateFlow<UiState> = _state.asStateFlow()
+
+    private var reader: EpubReader? = null
+    private var nav: BookNavigation? = null
+    private var book: EpubBook? = null
+    private var loadJob: Job? = null
+
+    /** Chapters left by following a link or a contents entry, most recent last. */
+    private val history = ArrayDeque<Int>()
+
+    init {
+        viewModelScope.launch {
+            val row = app.database.books().byId(bookId)
+            if (row == null) {
+                _state.update { it.copy(loading = false, error = "This book is no longer in the library.") }
+                return@launch
+            }
+            try {
+                val opened = withContext(Dispatchers.IO) { EpubReader(app.bookFiles.bookFile(row)) }
+                reader = opened
+                book = opened.book
+                nav = BookNavigation(opened.book)
+                _state.update {
+                    it.copy(bookTitle = row.title, chapterCount = nav!!.count, toc = opened.book.toc)
+                }
+                app.database.books().markOpened(bookId, System.currentTimeMillis())
+                val start = row.chapterIndex.takeIf { it in opened.book.chapters.indices } ?: nav!!.first
+                show(start)
+            } catch (e: EpubException) {
+                _state.update { it.copy(loading = false, error = e.message) }
+            } catch (e: Exception) {
+                _state.update { it.copy(loading = false, error = "This book couldn't be opened (${e.message}).") }
+            }
+        }
+    }
+
+    fun next() = state.value.chapter.let { nav?.next(it) }?.let { show(it) }
+
+    fun previous() = state.value.chapter.let { nav?.previous(it) }?.let { show(it) }
+
+    /** A contents entry or a link inside the book; Back then returns here. */
+    fun goTo(path: String, fragment: String?) {
+        val index = nav?.indexOf(path) ?: return
+        if (index != state.value.chapter) {
+            history.addLast(state.value.chapter)
+            if (history.size > MAX_HISTORY) history.removeFirst()
+        }
+        show(index, fragment)
+    }
+
+    fun back() {
+        val index = history.removeLastOrNull() ?: return
+        show(index)
+    }
+
+    /** Shows chapter [index] (a spine position), scrolled to [fragment] if given. */
+    fun show(index: Int, fragment: String? = null) {
+        val r = reader ?: return
+        val b = book ?: return
+        val n = nav ?: return
+        val chapter = b.chapters.getOrNull(index) ?: return
+        loadJob?.cancel()
+        _state.update {
+            it.copy(
+                loading = true,
+                chapter = index,
+                chapterPath = chapter.path,
+                chapterTitle = n.title(index),
+                chapterNumber = n.number(index),
+                hasPrevious = n.previous(index) != null,
+                hasNext = n.next(index) != null,
+                canGoBack = history.isNotEmpty(),
+            )
+        }
+        loadJob = viewModelScope.launch {
+            val html = withContext(Dispatchers.Default) {
+                val body = withContext(Dispatchers.IO) { r.chapterBody(index) }
+                val meta = listOf(b.title, "${n.number(index)} of ${n.count}")
+                ArticleHtml.build(
+                    title = chapter.title.orEmpty(),
+                    meta = meta,
+                    bodyHtml = body,
+                    language = b.language,
+                    scrollTo = fragment,
+                )
+            }
+            _state.update { it.copy(loading = false, html = html, baseUrl = BookUrls.of(chapter.path)) }
+        }
+    }
+
+    /**
+     * The page's requests: files of the book are served from the EPUB; anything else
+     * (web fonts, trackers, remote images) is refused, so reading never goes online.
+     */
+    fun resource(url: String): WebResourceResponse {
+        val target = BookUrls.target(url)
+        val bytes = target?.let { t -> try { reader?.resource(t.path) } catch (e: Exception) { null } }
+            ?: return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+        val type = URLConnection.guessContentTypeFromName(target.path) ?: when (target.path.substringAfterLast('.').lowercase()) {
+            "svg" -> "image/svg+xml"
+            "webp" -> "image/webp"
+            "css" -> "text/css"
+            else -> "application/octet-stream"
+        }
+        return WebResourceResponse(type, null, ByteArrayInputStream(bytes))
+    }
+
+    override fun onCleared() {
+        reader?.close()
+    }
+
+    companion object {
+        const val ARG_BOOK_ID = "bookId"
+        private const val MAX_HISTORY = 50
+    }
+}

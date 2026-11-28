@@ -1,0 +1,187 @@
+package com.yolibro.app.ui.reader
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.yolibro.app.epub.BookUrls
+import com.yolibro.app.epub.TocEntry
+import com.yolibro.app.ui.components.EmptyState
+
+/**
+ * Reading a book, one chapter at a time, in the same page style as the Options
+ * preview. Contents (top bar) jumps anywhere; the bottom bar goes to the previous or
+ * next chapter. Links inside the book open the chapter they point to; links to the
+ * web open in the browser.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var showContents by remember { mutableStateOf(false) }
+    BackHandler(enabled = state.canGoBack) { vm.back() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(state.bookTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        state.chapterTitle?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    if (state.toc.isNotEmpty()) {
+                        IconButton(onClick = { showContents = true }) {
+                            Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Contents")
+                        }
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            if (state.error == null && state.chapterCount > 0) {
+                BottomAppBar {
+                    TextButton(onClick = vm::previous, enabled = state.hasPrevious) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null)
+                        Text("Previous")
+                    }
+                    Text(
+                        "${state.chapterNumber} / ${state.chapterCount}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                    )
+                    TextButton(onClick = vm::next, enabled = state.hasNext) {
+                        Text("Next")
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        Box(
+            Modifier
+                .padding(padding)
+                .fillMaxSize(),
+        ) {
+            val html = state.html
+            when {
+                state.error != null -> EmptyState(state.error!!)
+                html != null -> ArticleWebView(
+                    html = html,
+                    baseUrl = state.baseUrl,
+                    onLinkClick = { url ->
+                        val target = BookUrls.target(url)
+                        if (target != null) vm.goTo(target.path, target.fragment) else openExternal(context, url)
+                    },
+                    resources = { request ->
+                        // The page itself (a data: URL) and inline data load as usual.
+                        val scheme = request.url.scheme
+                        if (request.isForMainFrame || (scheme != "http" && scheme != "https")) null
+                        else vm.resource(request.url.toString())
+                    },
+                )
+            }
+            if (state.loading && state.error == null) {
+                LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
+            }
+        }
+    }
+
+    if (showContents) {
+        ModalBottomSheet(onDismissRequest = { showContents = false }) {
+            Contents(
+                toc = state.toc,
+                currentPath = state.chapterPath,
+                onPick = { entry ->
+                    showContents = false
+                    vm.goTo(entry.path, entry.fragment)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun Contents(toc: List<TocEntry>, currentPath: String, onPick: (TocEntry) -> Unit) {
+    // The entry for the chapter shown (its first one, if several point into it).
+    val current = toc.indexOfFirst { it.path == currentPath }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
+    Text(
+        "Contents",
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
+    )
+    LazyColumn(state = listState, modifier = Modifier.navigationBarsPadding()) {
+        itemsIndexed(toc) { i, entry ->
+            val isCurrent = i == current
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onPick(entry) }
+                    .padding(start = (24 + 16 * entry.level).dp, end = 24.dp, top = 12.dp, bottom = 12.dp),
+            ) {
+                Text(
+                    entry.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (isCurrent) FontWeight.Bold else null,
+                    color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}

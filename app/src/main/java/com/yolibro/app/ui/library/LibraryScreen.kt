@@ -71,8 +71,7 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
-    /** Null while there's no reader yet: a tap then just says so. */
-    onOpenBook: ((Book) -> Unit)?,
+    onOpenBook: (Book) -> Unit,
     onOpenOptions: () -> Unit,
     vm: LibraryViewModel = viewModel(),
 ) {
@@ -138,7 +137,7 @@ fun LibraryScreen(
                     BookRow(
                         book = book,
                         coverFile = vm.files.coverFile(book),
-                        onClick = { onOpenBook?.invoke(book) ?: vm.show("Reading books comes in the next update") },
+                        onClick = { onOpenBook(book) },
                         onLongClick = { removing = book },
                     )
                 }

@@ -19,8 +19,11 @@ Early work, not yet released. What works so far:
 - Library: add EPUB files (several at once) from the phone, Drive or any storage app;
   the app keeps its own copy and lists each book with cover, author and progress,
   most recently read first. Duplicates are detected; a long press removes a book.
+- Reader: one chapter at a time in the app's dark style and chosen text size, with the
+  book's images; contents (chapters and sections), previous/next chapter, links inside
+  the book with Back to return, web links in the browser. Pages never go online.
 
-Coming next, in order: the reader, reading aloud
+Coming next, in order: reading aloud
 through chapters, and remembering each book's position.
 
 Only DRM-free EPUB files are supported.
