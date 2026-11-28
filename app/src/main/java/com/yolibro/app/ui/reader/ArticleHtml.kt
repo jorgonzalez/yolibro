@@ -17,11 +17,18 @@ internal object ArticleHtml {
         Html.readable(withoutRepeatedTitle(bodyHtml, title), firstIndex = 1)
 
     /**
-     * A page with [title] (none shown when blank), a [meta] line and [bodyHtml] (raw;
-     * numbered here). [scrollTo]: id of an element to show once loaded (a link's #fragment).
+     * A page with [title] (none shown when blank), a [meta] line and the body already
+     * prepared by [readable]. Once loaded it shows the element with id [scrollTo] (a
+     * link's #fragment), or else paragraph [paragraph] at the top (a saved place).
      */
-    fun build(title: String, meta: List<String>, bodyHtml: String, language: String?, scrollTo: String? = null): String =
-        page(title, meta, readable(bodyHtml, title).html, language, scrollTo)
+    fun build(
+        title: String,
+        meta: List<String>,
+        body: Html.Readable,
+        language: String?,
+        scrollTo: String? = null,
+        paragraph: Int? = null,
+    ): String = page(title, meta, body.html, language, scrollTo, paragraph)
 
     /** A short made-up article, to preview the text size in Options. */
     fun sample(): String = page(
@@ -48,7 +55,14 @@ internal object ArticleHtml {
     }
 
     /** [body]: already prepared by [readable] (or our own placeholder). */
-    private fun page(title: String, meta: List<String>, body: String, language: String?, scrollTo: String? = null): String {
+    private fun page(
+        title: String,
+        meta: List<String>,
+        body: String,
+        language: String?,
+        scrollTo: String? = null,
+        paragraph: Int? = null,
+    ): String {
         val metaLine = meta.joinToString(" · ") { Html.escape(it) }
         val lang = language?.let { " lang=\"${Html.escape(it)}\"" }.orEmpty()
 
@@ -69,7 +83,7 @@ internal object ArticleHtml {
             <article>
             $body
             </article>
-            ${scrollTo?.let { scrollScript(it) }.orEmpty()}
+            ${scrollScript(scrollTo, paragraph)}
             </body>
             </html>
         """.trimIndent()
@@ -131,12 +145,27 @@ internal object ArticleHtml {
     fun zoomScript(percent: Int): String =
         "document.documentElement.style.setProperty('--yr-zoom', '${zoomValue(percent)}')"
 
-    /** Scrolls to the element with [id] once the page has loaded. */
-    private fun scrollScript(id: String): String {
-        val js = id.replace("\\", "\\\\").replace("'", "\\'").replace("<", "\\x3c")
+    /** Once loaded, scrolls to the element with [id], or puts [paragraph] at the top. */
+    private fun scrollScript(id: String?, paragraph: Int?): String {
+        val target = when {
+            id != null -> {
+                val js = id.replace("\\", "\\\\").replace("'", "\\'").replace("<", "\\x3c")
+                "document.getElementById('$js')"
+            }
+            paragraph != null && paragraph > 0 -> "yrFind($paragraph)"
+            else -> return ""
+        }
         return "<script>window.addEventListener('load', function () { " +
-            "var e = document.getElementById('$js'); if (e) e.scrollIntoView(); });</script>"
+            "var e = $target; if (e) e.scrollIntoView(); });</script>"
     }
+
+    /**
+     * Called by the app (evaluateJavascript) to learn where the reader is: the number
+     * of the first paragraph whose element is still on screen, or [AT_END] when the
+     * page is scrolled to its bottom (-1 if there's nothing numbered).
+     */
+    const val TOP_FUNCTION = "yrTop"
+    const val AT_END = 1_000_000
 
     private val SCRIPT = """
         var yrEl = null;
@@ -146,6 +175,17 @@ internal object ArticleHtml {
             if (el) return el;
           }
           return null;
+        }
+        function $TOP_FUNCTION() {
+          if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4 &&
+              window.scrollY > 0) return $AT_END;
+          var els = document.querySelectorAll('[${Html.PARAGRAPH_ATTR}]');
+          for (var k = 0; k < els.length; k++) {
+            if (els[k].getBoundingClientRect().bottom > 8) {
+              return parseInt(els[k].getAttribute('${Html.PARAGRAPH_ATTR}').split(' ')[0], 10);
+            }
+          }
+          return -1;
         }
         function $READ_FUNCTION(i, progress, follow) {
           var el = i >= 0 ? yrFind(i) : null;

@@ -56,4 +56,15 @@ class BookNavigationTest {
         assertNull(BookUrls.target("https://example.com/a.html"))
         assertNull(BookUrls.target("mailto:a@b.c"))
     }
+
+    @Test
+    fun progressCountsChaptersEquallyAndWithin() {
+        // 4 linear chapters: 0, 1, 2, 4.
+        assertEquals(0f, nav.progress(0, 0, 10), 0.001f)
+        assertEquals(0.125f, nav.progress(0, 5, 10), 0.001f)
+        assertEquals(0.25f, nav.progress(1, 0, 10), 0.001f)
+        assertEquals(1f, nav.progress(4, 10, 10), 0.001f) // scrolled to the end
+        assertEquals(1f, nav.progress(4, 99, 10), 0.001f)
+        assertEquals(0.75f, nav.progress(4, 0, 0), 0.001f) // empty chapter
+    }
 }

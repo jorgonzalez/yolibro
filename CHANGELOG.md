@@ -22,3 +22,6 @@ build records its commit id; both show under About in Options.
   the book (footnotes, cross-references) open where they point, and Back returns to
   where you were; web links open in the browser. Books never load anything from the
   internet.
+- Each book remembers where you were: the chapter and the paragraph at the top of the
+  screen, saved as you read (also when you leave the app or it's closed), and the
+  book opens there again. The library shows how far through each book you are.
