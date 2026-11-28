@@ -1,0 +1,159 @@
+package com.yolibro.app.ui.reader
+
+import com.yolibro.app.text.Html
+import com.yolibro.app.text.SearchText
+
+/**
+ * Builds the page the reader's WebView shows: a header (meta line, title) and the
+ * body, styled to match the app's dark theme.
+ *
+ * The page and the text read aloud come from the same [readable] call, so the reader
+ * can highlight the paragraph being read: paragraph 0 is the title, then the body's.
+ */
+internal object ArticleHtml {
+
+    /** The body as shown and the paragraphs read aloud from it, numbered from 1 (0 is the title). */
+    fun readable(bodyHtml: String, title: String): Html.Readable =
+        Html.readable(withoutRepeatedTitle(bodyHtml, title), firstIndex = 1)
+
+    /** A page with [title], a [meta] line and [bodyHtml] (raw; numbered here). */
+    fun build(title: String, meta: List<String>, bodyHtml: String, language: String?): String =
+        page(title, meta, readable(bodyHtml, title).html, language)
+
+    /** A short made-up article, to preview the text size in Options. */
+    fun sample(): String = page(
+        title = "A quiet morning on the river",
+        meta = listOf("yolibro", "Preview"),
+        body = "<p>The first boats left before sunrise, carrying fresh bread and the morning " +
+            "papers to the villages downstream.</p>" +
+            "<p>By nine the fog had lifted, and the market by the old bridge was already busy.</p>",
+        language = "en",
+    )
+
+    private val HEADING = Regex("(?is)<h([1-3])\\b[^>]*>(.*?)</h\\1\\s*>")
+
+    /**
+     * Chapters often repeat their title as the first heading; we already show the
+     * title in our header, so an early heading with the same text is removed.
+     */
+    internal fun withoutRepeatedTitle(bodyHtml: String, title: String): String {
+        val wanted = SearchText.normalize(Html.toPlainText(title))
+        val match = HEADING.find(bodyHtml) ?: return bodyHtml
+        if (match.range.first > 3_000) return bodyHtml
+        val heading = SearchText.normalize(Html.toPlainText(match.groupValues[2]))
+        return if (heading == wanted) bodyHtml.removeRange(match.range) else bodyHtml
+    }
+
+    /** [body]: already prepared by [readable] (or our own placeholder). */
+    private fun page(title: String, meta: List<String>, body: String, language: String?): String {
+        val metaLine = meta.joinToString(" · ") { Html.escape(it) }
+        val lang = language?.let { " lang=\"${Html.escape(it)}\"" }.orEmpty()
+
+        return """
+            <!DOCTYPE html>
+            <html$lang style="--yr-zoom: $ZOOM_TOKEN">
+            <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <style>$CSS</style>
+            <script>$SCRIPT</script>
+            </head>
+            <body>
+            <header>
+              <p class="meta">$metaLine</p>
+              <h1 ${Html.PARAGRAPH_ATTR}="0">${Html.escape(title)}</h1>
+            </header>
+            <article>
+            $body
+            </article>
+            </body>
+            </html>
+        """.trimIndent()
+    }
+
+    // Colors mirror ui/theme/Color.kt. Book HTML may hard-code black text or white
+    // backgrounds, which would be unreadable on a dark page, so those are overridden.
+    private val CSS = """
+        html { -webkit-text-size-adjust: 100%; }
+        body {
+          margin: 0; padding: 8px 18px 48px;
+          background: #0E0F12; color: #E6E7EA;
+          font-family: sans-serif; font-size: calc(18px * var(--yr-zoom, 1)); line-height: 1.6;
+          overflow-wrap: break-word;
+        }
+        article * { color: inherit !important; background-color: transparent !important; }
+        a, article a { color: #7CB7FF !important; }
+        .meta { color: #9AA0AB; font-size: calc(14px * var(--yr-zoom, 1)); margin: 8px 0 4px; }
+        /* The headline grows half as much as the text, so large sizes don't fill the screen with it. */
+        h1 { font-size: calc(26px * (0.5 + var(--yr-zoom, 1) / 2)); line-height: 1.25; margin: 0 0 20px; }
+        h2, h3, h4 { line-height: 1.3; }
+        img, video, iframe, svg { max-width: 100%; height: auto; border-radius: 6px; }
+        figure { margin: 16px 0; }
+        figcaption { color: #9AA0AB !important; font-size: calc(14px * var(--yr-zoom, 1)); }
+        blockquote { margin: 16px 0; padding-left: 14px; border-left: 3px solid #3A3F4A; color: #9AA0AB !important; }
+        pre, code { font-family: monospace; font-size: calc(15px * var(--yr-zoom, 1)); }
+        pre { overflow-x: auto; padding: 12px; background-color: #1F222A !important; border-radius: 6px; }
+        table { display: block; overflow-x: auto; border-collapse: collapse; }
+        td, th { border: 1px solid #3A3F4A; padding: 4px 8px; }
+        hr { border: none; border-top: 1px solid #3A3F4A; }
+        .empty { color: #9AA0AB; font-style: italic; }
+        /* The paragraph being read aloud. */
+        .yr-reading, article .yr-reading {
+          background-color: rgba(124, 183, 255, 0.13) !important;
+          box-shadow: 0 0 0 6px rgba(124, 183, 255, 0.13);
+          border-radius: 4px;
+          transition: background-color 0.3s;
+        }
+    """.trimIndent()
+
+    /**
+     * Called by the app (WebView.evaluateJavascript) as reading moves on:
+     * yrRead(paragraph, progress 0..1, follow). Highlights that paragraph's element
+     * (-1: none) and, with follow, scrolls smoothly to keep the text being read in
+     * view: a short paragraph as a whole, a long one at the line being read.
+     */
+    const val READ_FUNCTION = "yrRead"
+
+    /**
+     * Stands for the text size in a built page; [ArticleWebView] fills it in when loading
+     * (so a size change doesn't count as new content) and later changes it with
+     * [zoomScript], without reloading.
+     */
+    const val ZOOM_TOKEN = "__YR_ZOOM__"
+
+    /** CSS value for a text size in percent (100 -> "1"). */
+    fun zoomValue(percent: Int): String = (percent / 100.0).toString().removeSuffix(".0")
+
+    fun zoomScript(percent: Int): String =
+        "document.documentElement.style.setProperty('--yr-zoom', '${zoomValue(percent)}')"
+
+    private val SCRIPT = """
+        var yrEl = null;
+        function yrFind(i) {
+          for (var k = i; k >= 0; k--) {
+            var el = document.querySelector('[${Html.PARAGRAPH_ATTR}~="' + k + '"]');
+            if (el) return el;
+          }
+          return null;
+        }
+        function $READ_FUNCTION(i, progress, follow) {
+          var el = i >= 0 ? yrFind(i) : null;
+          if (el !== yrEl) {
+            if (yrEl) yrEl.classList.remove('yr-reading');
+            if (el) el.classList.add('yr-reading');
+            yrEl = el;
+          }
+          if (!el || !follow) return;
+          var r = el.getBoundingClientRect(), h = window.innerHeight, y;
+          if (r.height < h * 0.6) {
+            if (r.top >= h * 0.08 && r.bottom <= h * 0.85) return;
+            y = r.top - h * 0.2;
+          } else {
+            var line = r.top + r.height * progress;
+            if (line >= h * 0.15 && line <= h * 0.7) return;
+            y = line - h * 0.3;
+          }
+          window.scrollTo({ top: Math.max(0, window.scrollY + y), behavior: 'smooth' });
+        }
+    """.trimIndent()
+}

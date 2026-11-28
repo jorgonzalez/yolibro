@@ -1,0 +1,128 @@
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+}
+
+// --- Versioning -------------------------------------------------------------------
+// versionName is set by hand (see CHANGELOG.md). versionCode and the commit id come
+// from git, so every commit builds a higher number and each build says what code it
+// is. Without git (e.g. a source zip) they fall back to 1 / "unknown".
+val appVersionName = "0.1.0"
+
+fun git(vararg args: String): String? = try {
+    providers.exec {
+        commandLine("git", *args)
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim().takeIf { it.isNotEmpty() }
+} catch (e: Exception) {
+    null
+}
+
+val gitCommitCount = git("rev-list", "--count", "HEAD")?.toIntOrNull() ?: 1
+val gitCommit = (git("rev-parse", "--short", "HEAD") ?: "unknown") +
+    if (git("status", "--porcelain") != null) "-dirty" else ""
+
+// --- Release signing --------------------------------------------------------------
+// The key lives outside the repository. local.properties (git-ignored) points to a
+// properties file with storeFile, storePassword, keyAlias and keyPassword. Without
+// it, release builds are produced unsigned (and can't be installed).
+val signingProps: Properties? = run {
+    val local = Properties()
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(local::load)
+    val path = local.getProperty("yolibro.signing.properties") ?: return@run null
+    val file = file(path)
+    if (!file.exists()) return@run null
+    Properties().apply { file.inputStream().use(::load) }
+}
+
+android {
+    namespace = "com.yolibro.app"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.yolibro.app"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = gitCommitCount
+        versionName = appVersionName
+        buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
+    }
+
+    signingConfigs {
+        if (signingProps != null) {
+            create("release") {
+                storeFile = file(signingProps.getProperty("storeFile"))
+                storePassword = signingProps.getProperty("storePassword")
+                keyAlias = signingProps.getProperty("keyAlias")
+                keyPassword = signingProps.getProperty("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+
+    // APK names: yolibro-0.2.0.apk (release), yolibro-0.2.0-debug.apk (debug).
+    @Suppress("DEPRECATION")
+    applicationVariants.all {
+        val variant = this
+        outputs.all {
+            val suffix = if (variant.buildType.name == "release") "" else "-${variant.buildType.name}"
+            (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName =
+                "yolibro-${variant.versionName}$suffix.apk"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.navigation.compose)
+
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+
+    implementation(libs.kotlinx.coroutines.android)
+
+
+    // HTML parsing (book chapters are XHTML).
+    implementation(libs.jsoup)
+    // MediaSessionCompat and the media notification style, for read-aloud controls.
+    implementation(libs.androidx.media)
+
+    testImplementation(libs.junit)
+    // Real XmlPullParser for JVM unit tests (android.jar only has stubs).
+    testImplementation(libs.kxml2)
+}

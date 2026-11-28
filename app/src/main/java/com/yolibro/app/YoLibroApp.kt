@@ -1,0 +1,36 @@
+package com.yolibro.app
+
+import android.app.Application
+import com.yolibro.app.settings.AppSettings
+import com.yolibro.app.tts.ArticleSpeaker
+import com.yolibro.app.tts.ReadAloudService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+class YoLibroApp : Application() {
+    /** Choices from the Options screen. */
+    val settings: AppSettings by lazy { AppSettings(this) }
+
+    /** One reader for the whole app, so listening survives moving between screens. */
+    val speaker: ArticleSpeaker by lazy { ArticleSpeaker(this) { settings.ttsLanguages.value } }
+
+    /** For short jobs that must finish even if the screen that started them closes. */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    override fun onCreate() {
+        super.onCreate()
+        // While something is being read, a foreground service keeps it going with the
+        // screen off and shows the controls (notification, lock screen).
+        // Reading only starts from the app's own screens, so the app is in the
+        // foreground then, as Android requires for starting such a service.
+        appScope.launch(Dispatchers.Main) {
+            speaker.state.map { it.isActive }.distinctUntilChanged().collect { active ->
+                if (active) ReadAloudService.start(this@YoLibroApp)
+            }
+        }
+    }
+}
