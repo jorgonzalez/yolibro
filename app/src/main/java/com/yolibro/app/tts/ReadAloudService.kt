@@ -54,6 +54,8 @@ class ReadAloudService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val speaker by lazy { (application as YoLibroApp).speaker }
+    private val player by lazy { (application as YoLibroApp).bookPlayer }
+    private val settings by lazy { (application as YoLibroApp).settings }
     private lateinit var session: MediaSessionCompat
     private lateinit var audioManager: AudioManager
     private var focusRequest: AudioFocusRequest? = null
@@ -79,6 +81,10 @@ class ReadAloudService : Service() {
                 override fun onRewind() = speaker.slower()
                 override fun onSkipToNext() = speaker.nextSentence()
                 override fun onSkipToPrevious() = speaker.previousSentence()
+                override fun onSeekTo(pos: Long) {
+                    player.seekTo(settings.progressScope.value, SpokenTime.chars(pos, speaker.rate.value))
+                }
+
                 override fun onCustomAction(action: String?, extras: android.os.Bundle?) {
                     when (action) {
                         CUSTOM_PARAGRAPH_BACK -> speaker.previousParagraph()
@@ -92,10 +98,12 @@ class ReadAloudService : Service() {
         scope.launch {
             speaker.state
                 // The state changes on every word (for following the text); the
-                // notification only cares about these.
-                .map { it.copy(paragraph = 0, paragraphProgress = 0f) }
+                // notification and progress bar only need each paragraph (Android moves
+                // the bar on by itself in between).
+                .map { it.copy(paragraphProgress = 0f, paragraphOffset = 0, charsDone = 0) }
                 .distinctUntilChanged()
                 .combine(speaker.rate) { s, r -> s to r }
+                .combine(settings.progressScope) { sr, _ -> sr }
                 .collect { (s, rate) -> render(s, rate) }
         }
     }
@@ -142,10 +150,14 @@ class ReadAloudService : Service() {
             releaseWakeLock()
         }
 
+        val progress = player.progress(settings.progressScope.value)
         session.setMetadata(
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, s.title)
                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, s.subtitle ?: getString(R.string.app_name))
+                // An estimated length, so Android shows a progress bar (chapter or book, as
+                // chosen in Options) that can be dragged.
+                .apply { progress?.let { putLong(MediaMetadataCompat.METADATA_KEY_DURATION, SpokenTime.millis(it.total, rate)) } }
                 .build()
         )
         session.setPlaybackState(
@@ -154,7 +166,8 @@ class ReadAloudService : Service() {
                     PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or
                         PlaybackStateCompat.ACTION_PLAY_PAUSE or PlaybackStateCompat.ACTION_STOP or
                         PlaybackStateCompat.ACTION_FAST_FORWARD or PlaybackStateCompat.ACTION_REWIND or
-                        PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
+                        PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or
+                        PlaybackStateCompat.ACTION_SEEK_TO
                 )
                 // Android 13+ builds the lock-screen / panel player from the session: play/pause,
                 // previous/next (sentences here) and up to two custom actions (paragraphs).
@@ -166,8 +179,9 @@ class ReadAloudService : Service() {
                 )
                 .setState(
                     if (speaking) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
-                    PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN,
-                    rate,
+                    progress?.let { SpokenTime.millis(it.done, rate) } ?: PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN,
+                    // Times are already at the voice's speed: the bar moves in real time.
+                    if (speaking) 1f else 0f,
                 )
                 .build()
         )

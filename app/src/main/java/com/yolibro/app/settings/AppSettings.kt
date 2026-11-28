@@ -1,6 +1,7 @@
 package com.yolibro.app.settings
 
 import android.content.Context
+import com.yolibro.app.tts.ProgressScope
 import com.yolibro.app.tts.TtsLanguages
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +40,18 @@ class AppSettings(context: Context) {
         prefs.edit().putInt(KEY_PARAGRAPH_PAUSE, ms).apply()
     }
 
+    private val _progressScope = MutableStateFlow(
+        ProgressScope.entries.firstOrNull { it.name == prefs.getString(KEY_PROGRESS_SCOPE, null) } ?: ProgressScope.CHAPTER
+    )
+
+    /** What the read-aloud progress bars (app and lock screen) measure: the chapter or the book. */
+    val progressScope: StateFlow<ProgressScope> = _progressScope.asStateFlow()
+
+    fun setProgressScope(value: ProgressScope) {
+        _progressScope.value = value
+        prefs.edit().putString(KEY_PROGRESS_SCOPE, value.name).apply()
+    }
+
     private val _ttsLanguages = MutableStateFlow(
         prefs.getStringSet(KEY_TTS_LANGUAGES, null)
             ?.filter { TtsLanguages.byId(it) != null }?.toSet()
@@ -64,6 +77,7 @@ class AppSettings(context: Context) {
         const val KEY_TEXT_ZOOM = "text_zoom"
         const val KEY_TTS_LANGUAGES = "tts_languages"
         const val KEY_PARAGRAPH_PAUSE = "paragraph_pause_ms"
+        const val KEY_PROGRESS_SCOPE = "progress_scope"
     }
 }
 

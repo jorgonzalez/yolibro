@@ -13,7 +13,9 @@ import com.yolibro.app.epub.EpubException
 import com.yolibro.app.epub.EpubReader
 import com.yolibro.app.epub.TocEntry
 import com.yolibro.app.tts.ArticleSpeaker
+import com.yolibro.app.tts.ProgressScope
 import com.yolibro.app.tts.SleepTimer
+import com.yolibro.app.tts.SpokenTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -239,6 +241,34 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
     fun stopAfterChapters(count: Int) = app.bookPlayer.sleepTimer.stopAfterChapters(count)
     fun stopAfterMinutes(minutes: Int) = app.bookPlayer.sleepTimer.stopAfterMinutes(minutes)
     fun cancelSleepTimer() = app.bookPlayer.sleepTimer.cancel()
+
+    /** What the progress bar measures (Options): the chapter or the whole book. */
+    val progressScope: StateFlow<ProgressScope> = app.settings.progressScope
+
+    /** The progress bar: fraction and label, from listening if this book is being read, else from scrolling. */
+    fun progressBar(scope: ProgressScope, speech: ArticleSpeaker.State, rate: Float): Pair<Float, String> {
+        if (readingThisBook(speech)) {
+            val p = app.bookPlayer.progress(scope)
+            if (p != null && p.total > 0) {
+                val left = SpokenTime.millis(p.total - p.done, rate)
+                return p.fraction to "${(p.fraction * 100).toInt()}% · ${SpokenTime.leftLabel(left)}"
+            }
+        }
+        val s = state.value
+        val n = nav ?: return 0f to ""
+        val top = s.topParagraph.coerceAtLeast(0)
+        val f = when (scope) {
+            ProgressScope.CHAPTER -> if (paragraphCount <= 0) 0f else (top.toFloat() / paragraphCount).coerceIn(0f, 1f)
+            ProgressScope.BOOK -> n.progress(s.chapter, top, paragraphCount)
+        }
+        return f to "${(f * 100).toInt()}%"
+    }
+
+    /** The progress bar was tapped or dragged to [fraction] while listening. */
+    fun seekTo(scope: ProgressScope, fraction: Float) {
+        val p = app.bookPlayer.progress(scope) ?: return
+        app.bookPlayer.seekTo(scope, (p.total * fraction).toInt())
+    }
 
     fun stopReading() = app.speaker.stop()
     fun previousSentence() = app.speaker.previousSentence()

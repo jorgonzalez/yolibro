@@ -85,6 +85,7 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
         pageKey = state.html,
     )
     val timer by vm.sleepTimer.collectAsStateWithLifecycle()
+    val progressScope by vm.progressScope.collectAsStateWithLifecycle()
     // What's left on the timer, updated every few seconds for a minutes timer.
     val timerLabel by produceState<String?>(null, timer) {
         while (true) {
@@ -148,44 +149,56 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
             }
         },
         bottomBar = {
-            if (listening) {
-                val languages = remember(speech.language) {
-                    vm.readingLanguages().mapNotNull { TtsLanguages.byId(it) }
-                }
-                ReadAloudControls(
-                    state = speech,
-                    rate = rate,
-                    languages = languages,
-                    onSetLanguage = vm::setLanguage,
-                    onSlower = vm::slower,
-                    onFaster = vm::faster,
-                    onPreviousSentence = vm::previousSentence,
-                    onPlayPause = vm::playPause,
-                    onNextSentence = vm::nextSentence,
-                    onPreviousParagraph = vm::previousParagraph,
-                    onNextParagraph = vm::nextParagraph,
-                    onStop = vm::stopReading,
-                    timerLabel = timerLabel,
-                    onStopAfterChapters = vm::stopAfterChapters,
-                    onStopAfterMinutes = vm::stopAfterMinutes,
-                    onCancelTimer = vm::cancelSleepTimer,
-                )
-            } else if (state.error == null && state.chapterCount > 0) {
-                BottomAppBar {
-                    TextButton(onClick = vm::previous, enabled = state.hasPrevious) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null)
-                        Text("Previous")
+            Column {
+                if (state.error == null && state.html != null) {
+                    val (fraction, label) = remember(speech, rate, progressScope, state.topParagraph, state.chapter) {
+                        vm.progressBar(progressScope, speech, rate)
                     }
-                    Text(
-                        "${state.chapterNumber} / ${state.chapterCount}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                        textAlign = TextAlign.Center,
+                    ReaderProgressBar(
+                        fraction = fraction,
+                        label = label,
+                        onSeek = if (listening) { f -> vm.seekTo(progressScope, f) } else null,
                     )
-                    TextButton(onClick = vm::next, enabled = state.hasNext) {
-                        Text("Next")
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
+                if (listening) {
+                    val languages = remember(speech.language) {
+                        vm.readingLanguages().mapNotNull { TtsLanguages.byId(it) }
+                    }
+                    ReadAloudControls(
+                        state = speech,
+                        rate = rate,
+                        languages = languages,
+                        onSetLanguage = vm::setLanguage,
+                        onSlower = vm::slower,
+                        onFaster = vm::faster,
+                        onPreviousSentence = vm::previousSentence,
+                        onPlayPause = vm::playPause,
+                        onNextSentence = vm::nextSentence,
+                        onPreviousParagraph = vm::previousParagraph,
+                        onNextParagraph = vm::nextParagraph,
+                        onStop = vm::stopReading,
+                        timerLabel = timerLabel,
+                        onStopAfterChapters = vm::stopAfterChapters,
+                        onStopAfterMinutes = vm::stopAfterMinutes,
+                        onCancelTimer = vm::cancelSleepTimer,
+                    )
+                } else if (state.error == null && state.chapterCount > 0) {
+                    BottomAppBar {
+                        TextButton(onClick = vm::previous, enabled = state.hasPrevious) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null)
+                            Text("Previous")
+                        }
+                        Text(
+                            "${state.chapterNumber} / ${state.chapterCount}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                        )
+                        TextButton(onClick = vm::next, enabled = state.hasNext) {
+                            Text("Next")
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                        }
                     }
                 }
             }

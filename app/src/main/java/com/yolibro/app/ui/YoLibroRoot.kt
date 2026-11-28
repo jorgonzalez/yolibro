@@ -85,6 +85,7 @@ fun YoLibroRoot() {
             val textZoom by settings.textZoom.collectAsStateWithLifecycle()
             val ttsLanguages by settings.ttsLanguages.collectAsStateWithLifecycle()
             val paragraphPause by settings.paragraphPause.collectAsStateWithLifecycle()
+            val progressScope by settings.progressScope.collectAsStateWithLifecycle()
             val voices by app.speaker.voices.collectAsStateWithLifecycle()
             // Asked again on every return, e.g. after adding voices in Android settings.
             LifecycleResumeEffect(Unit) {
@@ -97,6 +98,8 @@ fun YoLibroRoot() {
                 onSetLanguage = settings::setTtsLanguage,
                 paragraphPause = paragraphPause,
                 onSetParagraphPause = settings::setParagraphPause,
+                progressScope = progressScope,
+                onSetProgressScope = settings::setProgressScope,
                 textZoom = textZoom,
                 onSetTextZoom = settings::setTextZoom,
                 onBack = { navController.popBackStack() },
