@@ -43,8 +43,8 @@ import com.yolibro.app.tts.TtsLanguage
 import com.yolibro.app.tts.TtsLanguages
 
 /**
- * Strip above the bottom bar while an article is being read aloud: title and progress
- * (tap to open the article), voice language, speed − / +, pause/resume and stop.
+ * Strip at the bottom of the library while a book is being read aloud: title and chapter
+ * (tap to open the book), voice language, speed − / +, pause/resume and stop.
  *
  * The language button switches between the [languages] to choose from: a tap swaps
  * them when there are two; with more, it opens a list.
@@ -86,8 +86,8 @@ fun NowPlayingBar(
                     Text(
                         when (state.status) {
                             ArticleSpeaker.Status.PREPARING -> "Starting…"
-                            ArticleSpeaker.Status.PAUSED -> "Paused · ${state.position + 1}/${state.total}"
-                            else -> "Reading · ${state.position + 1}/${state.total}"
+                            ArticleSpeaker.Status.PAUSED -> listOfNotNull("Paused", state.subtitle).joinToString(" · ")
+                            else -> state.subtitle ?: "Reading · ${state.position + 1}/${state.total}"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -134,7 +134,7 @@ fun NowPlayingBar(
 }
 
 @Composable
-private fun LanguageButton(current: String, languages: List<TtsLanguage>, onSetLanguage: (String) -> Unit) {
+internal fun LanguageButton(current: String, languages: List<TtsLanguage>, onSetLanguage: (String) -> Unit) {
     val now = TtsLanguages.byId(current)
     var menuOpen by remember { mutableStateOf(false) }
     val others = languages.filter { it.id != current }

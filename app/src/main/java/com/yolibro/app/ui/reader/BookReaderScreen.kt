@@ -29,6 +29,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import com.yolibro.app.tts.TtsLanguages
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,11 +57,30 @@ import com.yolibro.app.ui.components.EmptyState
  * preview. Contents (top bar) jumps anywhere; the bottom bar goes to the previous or
  * next chapter. Links inside the book open the chapter they point to; links to the
  * web open in the browser.
+ *
+ * Listen reads aloud from the paragraph at the top of the screen; while listening, the
+ * paragraph being read is highlighted and followed (scrolling stops that until Follow),
+ * the page turns with the chapters, and the read-aloud controls replace the chapter bar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val speech by vm.speech.collectAsStateWithLifecycle()
+    val rate by vm.rate.collectAsStateWithLifecycle()
+    val listening = speech.isActive && speech.articleId == vm.bookId
+    val follow = rememberFollowState(
+        speech = speech,
+        readingHere = listening && speech.contentKey == state.chapter.toString() && !state.loading,
+        pageKey = state.html,
+    )
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(speech.error) {
+        speech.error?.let {
+            snackbar.showSnackbar(it)
+            vm.clearSpeechError()
+        }
+    }
     val context = LocalContext.current
     var showContents by remember { mutableStateOf(false) }
     BackHandler(enabled = state.canGoBack) { vm.back() }
@@ -91,8 +116,35 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
                 },
             )
         },
+        snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            when {
+                follow.offerFollow -> FollowButton(onClick = follow.resume)
+                !listening && state.error == null && state.html != null -> ExtendedFloatingActionButton(
+                    onClick = vm::playPause,
+                    icon = { Icon(Icons.Default.Headphones, contentDescription = null) },
+                    text = { Text("Listen") },
+                )
+            }
+        },
         bottomBar = {
-            if (state.error == null && state.chapterCount > 0) {
+            if (listening) {
+                val languages = remember(speech.language) {
+                    vm.readingLanguages().mapNotNull { TtsLanguages.byId(it) }
+                }
+                ReadAloudControls(
+                    state = speech,
+                    rate = rate,
+                    languages = languages,
+                    onSetLanguage = vm::setLanguage,
+                    onSlower = vm::slower,
+                    onFaster = vm::faster,
+                    onPreviousSentence = vm::previousSentence,
+                    onPlayPause = vm::playPause,
+                    onNextSentence = vm::nextSentence,
+                    onStop = vm::stopReading,
+                )
+            } else if (state.error == null && state.chapterCount > 0) {
                 BottomAppBar {
                     TextButton(onClick = vm::previous, enabled = state.hasPrevious) {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null)
@@ -129,6 +181,9 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
                         if (target != null) vm.goTo(target.path, target.fragment) else openExternal(context, url)
                     },
                     onTopParagraph = vm::onTopParagraph,
+                    reading = follow.reading,
+                    follow = follow.following,
+                    onUserScroll = follow.stop,
                     resources = { request ->
                         // The page itself (a data: URL) and inline data load as usual.
                         val scheme = request.url.scheme

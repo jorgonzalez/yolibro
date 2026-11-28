@@ -12,6 +12,7 @@ import com.yolibro.app.epub.EpubBook
 import com.yolibro.app.epub.EpubException
 import com.yolibro.app.epub.EpubReader
 import com.yolibro.app.epub.TocEntry
+import com.yolibro.app.tts.ArticleSpeaker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,7 +30,7 @@ import java.net.URLConnection
  */
 class BookReaderViewModel(application: Application, saved: SavedStateHandle) : AndroidViewModel(application) {
     private val app = application as YoLibroApp
-    private val bookId: Long = checkNotNull(saved.get<Long>(ARG_BOOK_ID))
+    val bookId: Long = checkNotNull(saved.get<Long>(ARG_BOOK_ID))
 
     data class UiState(
         val loading: Boolean = true,
@@ -67,6 +68,16 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
     /** Paragraph at the top of the screen in the chapter shown (0 = its title). */
     private var paragraph = 0
 
+    /** Character in [paragraph] where listening last stopped (0 when the place came from scrolling). */
+    private var charOffset = 0
+
+    /** Reading aloud (shared by the whole app): what's being read, how fast, in which voice. */
+    val speech: StateFlow<ArticleSpeaker.State> = app.speaker.state
+    val rate: StateFlow<Float> = app.speaker.rate
+
+    /** Whether the speaker is reading this book (any chapter). */
+    private fun readingThisBook(s: ArticleSpeaker.State = app.speaker.state.value) = s.isActive && s.articleId == bookId
+
     /** Numbered paragraphs in the chapter shown, title included. */
     private var paragraphCount = 0
 
@@ -90,7 +101,9 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
                 }
                 app.database.books().markOpened(bookId, System.currentTimeMillis())
                 val saved = row.chapterIndex.takeIf { it in opened.book.chapters.indices }
-                if (saved != null) show(saved, paragraph = row.paragraph) else show(nav!!.first)
+                charOffset = row.charOffset
+                if (saved != null) show(saved, paragraph = row.paragraph, keepOffset = true) else show(nav!!.first)
+                followSpeech()
             } catch (e: EpubException) {
                 _state.update { it.copy(loading = false, error = e.message) }
             } catch (e: Exception) {
@@ -118,12 +131,74 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
         show(index, paragraph = at)
     }
 
+    /**
+     * While this book is read aloud: the page turns to each chapter the speaker reaches,
+     * and the place to continue from is the speaker's (it also saves it).
+     */
+    private fun followSpeech() {
+        viewModelScope.launch {
+            app.speaker.state.collect { s ->
+                if (!readingThisBook(s)) return@collect
+                val chapter = s.contentKey?.toIntOrNull() ?: return@collect
+                if (chapter != state.value.chapter && chapter != speakerChapter) {
+                    speakerChapter = chapter
+                    show(chapter, paragraph = s.paragraph, keepOffset = true)
+                }
+                speakerChapter = chapter
+                if (chapter == state.value.chapter) {
+                    paragraph = s.paragraph
+                    charOffset = s.paragraphOffset
+                }
+            }
+        }
+    }
+
+    /** The chapter the speaker was last seen in (to turn the page only when it moves on). */
+    private var speakerChapter: Int? = null
+
+    /** Play/pause: starts reading this book from the place shown, or pauses/resumes it. */
+    fun playPause() {
+        val s = app.speaker.state.value
+        when {
+            readingThisBook(s) && s.status == ArticleSpeaker.Status.SPEAKING -> app.speaker.pause()
+            readingThisBook(s) && s.status == ArticleSpeaker.Status.PAUSED -> app.speaker.resume()
+            readingThisBook(s) -> Unit // starting
+            else -> listen()
+        }
+    }
+
+    /** Reads aloud from the paragraph at the top of the screen (from the exact word, if listening stopped there). */
+    private fun listen() {
+        val chapter = state.value.chapter
+        val at = paragraph
+        val offset = charOffset
+        speakerChapter = chapter
+        app.appScope.launch {
+            try {
+                app.bookPlayer.play(bookId, chapter, at, offset)
+            } catch (e: Exception) {
+                _state.update { it.copy(error = "This book can't be read aloud (${e.message}).") }
+            }
+        }
+    }
+
+    fun stopReading() = app.speaker.stop()
+    fun previousSentence() = app.speaker.previousSentence()
+    fun nextSentence() = app.speaker.nextSentence()
+    fun faster() = app.speaker.faster()
+    fun slower() = app.speaker.slower()
+    fun setLanguage(lang: String) = app.speaker.setLanguage(lang)
+    fun readingLanguages() = app.speaker.readingLanguages()
+    fun clearSpeechError() = app.speaker.clearError()
+
     /** The paragraph now at the top of the screen ([ArticleHtml.AT_END]: scrolled to the end). */
     fun onTopParagraph(top: Int) {
-        if (!pageReady) return
+        // While listening, the place is the speaker's (the page follows it on its own).
+        if (!pageReady || readingThisBook()) return
         val at = if (top >= ArticleHtml.AT_END) paragraphCount else top
         if (at == paragraph) return
         paragraph = at
+        charOffset = 0
         savePosition()
     }
 
@@ -133,8 +208,9 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
         val chapter = state.value.chapter
         val at = paragraph
         val progress = n.progress(chapter, at, paragraphCount)
+        val offset = charOffset
         app.appScope.launch {
-            app.database.books().savePosition(bookId, chapter, at, 0, progress)
+            app.database.books().savePosition(bookId, chapter, at, offset, progress)
         }
     }
 
@@ -142,7 +218,7 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
      * Shows chapter [index] (a spine position), scrolled to [fragment] if given, or else
      * with [paragraph] at the top.
      */
-    fun show(index: Int, fragment: String? = null, paragraph: Int = 0) {
+    fun show(index: Int, fragment: String? = null, paragraph: Int = 0, keepOffset: Boolean = false) {
         val r = reader ?: return
         val b = book ?: return
         val n = nav ?: return
@@ -150,6 +226,7 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
         loadJob?.cancel()
         pageReady = false
         this.paragraph = paragraph
+        if (!keepOffset) charOffset = 0
         _state.update {
             it.copy(
                 loading = true,
@@ -173,7 +250,7 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
             }
             paragraphCount = count
             pageReady = true
-            savePosition()
+            if (!readingThisBook()) savePosition()
             _state.update { it.copy(loading = false, html = html, baseUrl = BookUrls.of(chapter.path)) }
         }
     }

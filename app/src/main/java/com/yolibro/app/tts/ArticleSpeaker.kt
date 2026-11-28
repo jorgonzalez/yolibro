@@ -11,8 +11,9 @@ import kotlinx.coroutines.flow.update
 import java.util.Locale
 
 /**
- * Reads one article at a time with Android's TextToSpeech. App-wide (lives in the
- * Application), so reading continues while the user moves around the app.
+ * Reads one text (a book chapter) at a time with Android's TextToSpeech. App-wide
+ * (lives in the Application), so reading continues while the user moves around the
+ * app; [onFinished] lets it carry on into the next chapter.
  */
 class ArticleSpeaker(
     context: Context,
@@ -26,6 +27,8 @@ class ArticleSpeaker(
         val status: Status = Status.IDLE,
         val articleId: Long? = null,
         val title: String = "",
+        /** Shown under the title (e.g. the chapter), in the notification too. */
+        val subtitle: String? = null,
         /** 0-based index of the chunk being read, and how many there are. */
         val position: Int = 0,
         val total: Int = 0,
@@ -42,6 +45,8 @@ class ArticleSpeaker(
          */
         val paragraph: Int = 0,
         val paragraphProgress: Float = 0f,
+        /** Character in that paragraph where the word being spoken starts. */
+        val paragraphOffset: Int = 0,
         /** Which version of the text is being read (e.g. "cleaned" or "feed"), as given to [play]. */
         val contentKey: String? = null,
     ) {
@@ -86,6 +91,13 @@ class ArticleSpeaker(
     /** Where to continue after a pause: chunk offset of the interrupted sentence/word. */
     private var resumeOffset = 0
     private var locale: Locale = Locale.getDefault()
+    /**
+     * Called (on the speech engine's thread) when the last part has been read. It may
+     * start something else with [play] right away and return true (e.g. the next
+     * chapter), so reading carries on without stopping in between.
+     */
+    @Volatile var onFinished: (() -> Boolean)? = null
+
     /** Bumped on every start/stop so callbacks from an older run are ignored. */
     @Volatile private var session = 0
 
@@ -103,12 +115,18 @@ class ArticleSpeaker(
         pageUrl: String? = null,
         sourceKey: String? = null,
         contentKey: String? = null,
+        subtitle: String? = null,
+        /** Shown as the title instead of [title] (which is read as paragraph 0). */
+        displayTitle: String? = null,
+        startParagraph: Int = 0,
+        startOffset: Int = 0,
     ) {
         val all = listOf(title) + paragraphs
         // Chunks never span paragraphs (long ones are split), so each chunk maps to one.
+        // Empty ones (no title) are left out.
         val pieces = all.flatMapIndexed { i, p ->
             var start = 0
-            SpeechText.chunks(listOf(p)).map { c ->
+            SpeechText.chunks(listOf(p)).filter { it.isNotBlank() }.map { c ->
                 val at = p.indexOf(c.take(40), start).takeIf { it >= 0 } ?: start
                 start = at + c.length
                 Triple(i, at, c)
@@ -132,11 +150,75 @@ class ArticleSpeaker(
             ?: choices.firstOrNull { it == "en" }
             ?: choices.first()
         locale = localeFor(lang)
+        // Start at [startParagraph], from the sentence holding [startOffset].
+        var first = pieces.indexOfLast { it.first == startParagraph && it.second <= startOffset }
+            .takeIf { it >= 0 } ?: pieces.indexOfFirst { it.first >= startParagraph }.takeIf { it >= 0 } ?: 0
+        val from = if (pieces[first].first == startParagraph) {
+            SpeechText.resumePoint(text[first], (startOffset - pieces[first].second).coerceAtLeast(0))
+        } else {
+            0
+        }
         _state.value = State(
-            Status.PREPARING, articleId, title, 0, text.size, pageUrl = pageUrl, language = lang,
-            contentKey = contentKey,
+            status = Status.PREPARING, articleId = articleId, title = displayTitle ?: title,
+            position = first, total = text.size, pageUrl = pageUrl, language = lang,
+            contentKey = contentKey, subtitle = subtitle,
         )
-        withEngine { speakFrom(0) }
+        withEngine { speakFrom(first, from) }
+    }
+
+    /** Back to the start of the sentence being read (or the one before, if it just began). */
+    fun previousSentence() {
+        val s = _state.value
+        if (!s.isActive || chunks.isEmpty()) return
+        val at = SpeechText.Spot(s.position, if (s.status == Status.PAUSED) resumeOffset else spokenOffset)
+        jumpTo(SpeechText.previousSentence(chunks, at))
+    }
+
+    /** On to the next sentence; past the last one, to whatever comes next ([onFinished]). */
+    fun nextSentence() {
+        val s = _state.value
+        if (!s.isActive || chunks.isEmpty()) return
+        val at = SpeechText.Spot(s.position, if (s.status == Status.PAUSED) resumeOffset else spokenOffset)
+        val next = SpeechText.nextSentence(chunks, at)
+        if (next != null) {
+            jumpTo(next)
+        } else {
+            session++
+            tts?.stop()
+            finished()
+        }
+    }
+
+    /** Reading moves to [spot]: speaking from there, or (paused) ready to resume there. */
+    private fun jumpTo(spot: SpeechText.Spot) {
+        val s = _state.value
+        when (s.status) {
+            Status.SPEAKING -> if (engineReady) {
+                session++
+                tts?.stop()
+                speakFrom(spot.chunk, spot.offset)
+            }
+            Status.PAUSED -> {
+                resumeOffset = spot.offset
+                spokenOffset = spot.offset
+                _state.update { at(it, spot.chunk, spot.offset) }
+            }
+            Status.PREPARING, Status.IDLE -> Unit
+        }
+    }
+
+    /** The last part was read: carry on with whatever [onFinished] starts, or stop. */
+    private fun finished() {
+        val started = try {
+            onFinished?.invoke() == true
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't go on after the end", e)
+            false
+        }
+        if (!started) {
+            session++
+            _state.value = State()
+        }
     }
 
     fun pause() {
@@ -318,8 +400,7 @@ class ArticleSpeaker(
             start = 0
         }
         if (first >= chunks.size) {
-            session++
-            _state.value = State()
+            finished()
             return
         }
         spokenOffset = start
@@ -337,7 +418,7 @@ class ArticleSpeaker(
         val paragraph = chunkParagraph.getOrElse(index) { 0 }
         val inParagraph = chunkStart.getOrElse(index) { 0 } + offset
         val progress = (inParagraph.toFloat() / paragraphLength.getOrElse(paragraph) { 1 }).coerceIn(0f, 1f)
-        return s.copy(position = index, paragraph = paragraph, paragraphProgress = progress)
+        return s.copy(position = index, paragraph = paragraph, paragraphProgress = progress, paragraphOffset = inParagraph)
     }
 
     private fun fail(message: String) {
@@ -382,10 +463,7 @@ class ArticleSpeaker(
         override fun onDone(utteranceId: String?) {
             val (run, index, _) = parse(utteranceId) ?: return
             if (run != session) return
-            if (index == chunks.lastIndex) {
-                session++
-                _state.value = State() // finished the article
-            }
+            if (index == chunks.lastIndex) finished()
         }
 
         @Deprecated("Deprecated in Java")

@@ -25,3 +25,13 @@ build records its commit id; both show under About in Options.
 - Each book remembers where you were: the chapter and the paragraph at the top of the
   screen, saved as you read (also when you leave the app or it's closed), and the
   book opens there again. The library shows how far through each book you are.
+- Read aloud: **Listen** in the reader reads the book from the paragraph at the top of
+  the screen (or from the exact sentence where listening stopped), highlighting and
+  following the paragraph being read, turning the page with each chapter and carrying
+  on into the next chapter by itself, also with the screen off. The controls: voice
+  language, speed − / +, back a sentence (twice quickly: the sentence before), play /
+  pause, next sentence, and stop. The lock-screen and notification controls have back
+  a sentence, play/pause and next sentence too. While listening, the library shows
+  what's playing at the bottom, with its controls; tap it to go back to the book.
+- The place reached while listening is saved as you go (also if the app is closed),
+  so the book and the next Listen continue from that sentence.
