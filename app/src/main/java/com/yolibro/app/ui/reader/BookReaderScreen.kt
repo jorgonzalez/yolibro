@@ -227,6 +227,7 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
             Contents(
                 toc = state.toc,
                 currentPath = state.chapterPath,
+                currentStartId = state.chapterStartId,
                 onPick = { entry ->
                     showContents = false
                     vm.goTo(entry.path, entry.fragment)
@@ -237,9 +238,11 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
 }
 
 @Composable
-private fun Contents(toc: List<TocEntry>, currentPath: String, onPick: (TocEntry) -> Unit) {
-    // The entry for the chapter shown (its first one, if several point into it).
-    val current = toc.indexOfFirst { it.path == currentPath }
+private fun Contents(toc: List<TocEntry>, currentPath: String, currentStartId: String?, onPick: (TocEntry) -> Unit) {
+    // The entry for the chapter shown: the one pointing at its start, or else the first
+    // one pointing into its file.
+    val current = toc.indexOfFirst { it.path == currentPath && it.fragment == currentStartId && currentStartId != null }
+        .takeIf { it >= 0 } ?: toc.indexOfFirst { it.path == currentPath }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
     Text(
         "Contents",

@@ -158,10 +158,15 @@ class ArticleSpeaker(
         } else {
             0
         }
-        _state.value = State(
-            status = Status.PREPARING, articleId = articleId, title = displayTitle ?: title,
-            position = first, total = text.size, pageUrl = pageUrl, language = lang,
-            contentKey = contentKey, subtitle = subtitle,
+        // Already at the paragraph it starts from: the page follows this state, and a
+        // first "paragraph 0" would send it to the chapter's top and back.
+        _state.value = at(
+            State(
+                status = Status.PREPARING, articleId = articleId, title = displayTitle ?: title,
+                position = first, total = text.size, pageUrl = pageUrl, language = lang,
+                contentKey = contentKey, subtitle = subtitle,
+            ),
+            first, from,
         )
         withEngine { speakFrom(first, from) }
     }
