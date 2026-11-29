@@ -42,6 +42,8 @@ This is in version 0.2.0:
 - Library: add EPUB files (several at once) from the phone, Drive or any storage app;
   the app keeps its own copy and lists each book with cover, author and progress,
   most recently read first. Duplicates are detected; a long press removes a book.
+  Search by title or author, sort (recent, title, author, progress), filter (new,
+  reading, finished).
 - Reader: one chapter at a time in the app's dark style and chosen text size, with the
   book's images; contents (chapters and sections), previous/next chapter, links inside
   the book with Back to return, web links in the browser. Pages never go online.
