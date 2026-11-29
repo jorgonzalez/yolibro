@@ -6,13 +6,22 @@ import com.yolibro.app.tts.ProgressScope
 import com.yolibro.app.tts.TtsLanguages
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 
 /**
  * The user's choices from the Options screen, kept on the phone (SharedPreferences)
  * and offered as flows so screens update as soon as something changes.
  */
 class AppSettings(context: Context) {
+    /** For combined settings flows ([readerLook]). */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     private val _textZoom = MutableStateFlow(TextZoom.snap(prefs.getInt(KEY_TEXT_ZOOM, TextZoom.DEFAULT)))
@@ -75,6 +84,40 @@ class AppSettings(context: Context) {
         prefs.edit().putString(KEY_LIBRARY_SORT, value.name).apply()
     }
 
+    private val _readerTheme = MutableStateFlow(
+        ReaderTheme.entries.firstOrNull { it.name == prefs.getString(KEY_READER_THEME, null) } ?: ReaderTheme.DARK
+    )
+    private val _readerFont = MutableStateFlow(
+        ReaderFont.entries.firstOrNull { it.name == prefs.getString(KEY_READER_FONT, null) } ?: ReaderFont.SANS
+    )
+    private val _lineSpacing = MutableStateFlow(
+        LineSpacing.entries.firstOrNull { it.name == prefs.getString(KEY_LINE_SPACING, null) } ?: LineSpacing.NORMAL
+    )
+
+    /** The book page's look: text size, theme, font and line spacing together. */
+    val readerLook: StateFlow<ReaderLook> = combine(_textZoom, _readerTheme, _readerFont, _lineSpacing) { z, t, f, l ->
+        ReaderLook(z, t, f, l)
+    }.stateIn(scope, SharingStarted.Eagerly, ReaderLook(_textZoom.value, _readerTheme.value, _readerFont.value, _lineSpacing.value))
+
+    val readerTheme: StateFlow<ReaderTheme> = _readerTheme.asStateFlow()
+    val readerFont: StateFlow<ReaderFont> = _readerFont.asStateFlow()
+    val lineSpacing: StateFlow<LineSpacing> = _lineSpacing.asStateFlow()
+
+    fun setReaderTheme(value: ReaderTheme) {
+        _readerTheme.value = value
+        prefs.edit().putString(KEY_READER_THEME, value.name).apply()
+    }
+
+    fun setReaderFont(value: ReaderFont) {
+        _readerFont.value = value
+        prefs.edit().putString(KEY_READER_FONT, value.name).apply()
+    }
+
+    fun setLineSpacing(value: LineSpacing) {
+        _lineSpacing.value = value
+        prefs.edit().putString(KEY_LINE_SPACING, value.name).apply()
+    }
+
     private val _ttsLanguages = MutableStateFlow(
         prefs.getStringSet(KEY_TTS_LANGUAGES, null)
             ?.filter { TtsLanguages.byId(it) != null }?.toSet()
@@ -103,6 +146,9 @@ class AppSettings(context: Context) {
         const val KEY_PROGRESS_SCOPE = "progress_scope"
         const val KEY_READ_NOTE_REFS = "read_note_refs"
         const val KEY_LIBRARY_SORT = "library_sort"
+        const val KEY_READER_THEME = "reader_theme"
+        const val KEY_READER_FONT = "reader_font"
+        const val KEY_LINE_SPACING = "line_spacing"
     }
 }
 

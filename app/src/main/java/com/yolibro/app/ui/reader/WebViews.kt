@@ -24,12 +24,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yolibro.app.YoLibroApp
-import com.yolibro.app.ui.theme.Background
+import com.yolibro.app.settings.ReaderLook
 import java.util.Locale
 import kotlin.math.abs
 
@@ -48,7 +47,7 @@ internal data class ReadingSpot(val paragraph: Int, val progress: Float)
  * [onDoubleTap], when set, is called on a double tap anywhere on the page.
  *
  * Text is shown at the size chosen in Options; changing it doesn't reload the page or
- * lose the place (see [ArticleHtml.ZOOM_TOKEN]).
+ * lose the place (see [ArticleHtml.STYLE_TOKEN]).
  */
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
@@ -77,7 +76,7 @@ internal fun ArticleWebView(
     val js = remember { ReadingScript() }
     val context = LocalContext.current
     val appSettings = remember(context) { (context.applicationContext as YoLibroApp).settings }
-    val textZoom by appSettings.textZoom.collectAsStateWithLifecycle()
+    val look by appSettings.readerLook.collectAsStateWithLifecycle()
     val viewRef = remember { arrayOfNulls<WebView>(1) }
     val topHandler by rememberUpdatedState(onTopParagraph)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -112,7 +111,7 @@ internal fun ArticleWebView(
         factory = { ctx ->
             WebView(ctx).apply {
                 viewRef[0] = this
-                setBackgroundColor(Background.toArgb())
+                setBackgroundColor(look.theme.backgroundArgb.toInt())
                 settings.javaScriptEnabled = true
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
@@ -139,7 +138,7 @@ internal fun ArticleWebView(
 
                     override fun onPageFinished(view: WebView, url: String?) {
                         // The size may have changed while the page was loading.
-                        view.evaluateJavascript(ArticleHtml.zoomScript(js.zoom), null)
+                        view.evaluateJavascript(js.look.script(), null)
                         js.loaded = true
                         js.applied = null
                         js.apply(view)
@@ -175,16 +174,17 @@ internal fun ArticleWebView(
             }
         },
         update = { view ->
-            if (js.zoom != textZoom) {
-                js.zoom = textZoom
-                if (js.loaded) view.evaluateJavascript(ArticleHtml.zoomScript(textZoom), null)
+            if (js.look != look) {
+                js.look = look
+                view.setBackgroundColor(look.theme.backgroundArgb.toInt())
+                if (js.loaded) view.evaluateJavascript(look.script(), null)
             }
             // Reload only when the content really changed (e.g. not when saving),
             // so the scroll position is kept.
             if (view.tag != html) {
                 view.tag = html
                 js.loaded = false
-                val page = html.replace(ArticleHtml.ZOOM_TOKEN, ArticleHtml.zoomValue(textZoom))
+                val page = html.replace(ArticleHtml.STYLE_TOKEN, look.inlineStyle())
                 view.loadDataWithBaseURL(baseUrl, page, "text/html", "utf-8", null)
             }
             js.wanted = reading?.let {
@@ -210,8 +210,8 @@ private const val LINK_AFTER_DOUBLE_TAP_MS = 600L
 private class ReadingScript {
     var loaded = false
 
-    /** Text size (percent) the page shows. */
-    var zoom = 100
+    /** The look (text size, colours, font, spacing) the page shows. */
+    var look = ReaderLook()
     var wanted: String? = null
     var applied: String? = null
 

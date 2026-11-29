@@ -120,7 +120,7 @@ internal object ArticleHtml {
 
         return """
             <!DOCTYPE html>
-            <html$lang style="--yr-zoom: $ZOOM_TOKEN">
+            <html$lang style="$STYLE_TOKEN">
             <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -141,19 +141,20 @@ internal object ArticleHtml {
         """.trimIndent()
     }
 
-    // Colors mirror ui/theme/Color.kt. Book HTML may hard-code black text or white
+    // Colours come from the reader theme (CSS variables; the defaults mirror
+    // ui/theme/Color.kt). Book HTML may hard-code black text or white
     // backgrounds, which would be unreadable on a dark page, so those are overridden.
     private val CSS = """
         html { -webkit-text-size-adjust: 100%; }
         body {
           margin: 0; padding: 8px 18px 48px;
-          background: #0E0F12; color: #E6E7EA;
-          font-family: sans-serif; font-size: calc(18px * var(--yr-zoom, 1)); line-height: 1.6;
+          background: var(--yr-bg, #0E0F12); color: var(--yr-fg, #E6E7EA);
+          font-family: var(--yr-font, sans-serif); font-size: calc(18px * var(--yr-zoom, 1)); line-height: var(--yr-spacing, 1.6);
           overflow-wrap: break-word;
         }
         article * { color: inherit !important; background-color: transparent !important; }
-        a, article a { color: #7CB7FF !important; }
-        .meta { color: #9AA0AB; font-size: calc(14px * var(--yr-zoom, 1)); margin: 8px 0 4px; }
+        a, article a { color: var(--yr-link, #7CB7FF) !important; }
+        .meta { color: var(--yr-muted, #9AA0AB); font-family: sans-serif; font-size: calc(14px * var(--yr-zoom, 1)); margin: 8px 0 4px; }
         /* The headline grows half as much as the text, so large sizes don't fill the screen with it. */
         h1 { font-size: calc(26px * (0.5 + var(--yr-zoom, 1) / 2)); line-height: 1.25; margin: 0 0 20px; }
         h2, h3, h4 { line-height: 1.3; }
@@ -164,18 +165,18 @@ internal object ArticleHtml {
         article figcaption, article pre, article td, article th { text-align: left; -webkit-hyphens: manual; hyphens: manual; }
         img, video, iframe, svg { max-width: 100%; height: auto; border-radius: 6px; }
         figure { margin: 16px 0; }
-        figcaption { color: #9AA0AB !important; font-size: calc(14px * var(--yr-zoom, 1)); }
-        blockquote { margin: 16px 0; padding-left: 14px; border-left: 3px solid #3A3F4A; color: #9AA0AB !important; }
+        figcaption { color: var(--yr-muted, #9AA0AB) !important; font-size: calc(14px * var(--yr-zoom, 1)); }
+        blockquote { margin: 16px 0; padding-left: 14px; border-left: 3px solid var(--yr-line, #3A3F4A); color: var(--yr-muted, #9AA0AB) !important; }
         pre, code { font-family: monospace; font-size: calc(15px * var(--yr-zoom, 1)); }
-        pre { overflow-x: auto; padding: 12px; background-color: #1F222A !important; border-radius: 6px; }
+        pre { overflow-x: auto; padding: 12px; background-color: var(--yr-code, #1F222A) !important; border-radius: 6px; }
         table { display: block; overflow-x: auto; border-collapse: collapse; }
-        td, th { border: 1px solid #3A3F4A; padding: 4px 8px; }
-        hr { border: none; border-top: 1px solid #3A3F4A; }
-        .empty { color: #9AA0AB; font-style: italic; }
+        td, th { border: 1px solid var(--yr-line, #3A3F4A); padding: 4px 8px; }
+        hr { border: none; border-top: 1px solid var(--yr-line, #3A3F4A); }
+        .empty { color: var(--yr-muted, #9AA0AB); font-style: italic; }
         /* The paragraph being read aloud. */
         .yr-reading, article .yr-reading {
-          background-color: rgba(124, 183, 255, 0.13) !important;
-          box-shadow: 0 0 0 6px rgba(124, 183, 255, 0.13);
+          background-color: var(--yr-mark, rgba(124, 183, 255, 0.13)) !important;
+          box-shadow: 0 0 0 6px var(--yr-mark, rgba(124, 183, 255, 0.13));
           border-radius: 4px;
           transition: background-color 0.3s;
         }
@@ -190,11 +191,11 @@ internal object ArticleHtml {
     const val READ_FUNCTION = "yrRead"
 
     /**
-     * Stands for the text size in a built page; [ArticleWebView] fills it in when loading
-     * (so a size change doesn't count as new content) and later changes it with
-     * [zoomScript], without reloading.
+     * Stands for the page's look (text size, colours, font, spacing: [ReaderLook]) in a
+     * built page; [ArticleWebView] fills it in when loading (so a change doesn't count as
+     * new content) and later changes it with [ReaderLook.script], without reloading.
      */
-    const val ZOOM_TOKEN = "__YR_ZOOM__"
+    const val STYLE_TOKEN = "__YR_STYLE__"
 
     /**
      * Where a tap on a paragraph goes: the page navigates to "yolibro-tap:<paragraph>",
@@ -205,12 +206,6 @@ internal object ArticleHtml {
     /** The paragraph a tap reported through [TAP_SCHEME], or null for any other link. */
     fun tappedParagraph(url: String): Int? =
         url.takeIf { it.startsWith("$TAP_SCHEME:") }?.substringAfter(':')?.toIntOrNull()
-
-    /** CSS value for a text size in percent (100 -> "1"). */
-    fun zoomValue(percent: Int): String = (percent / 100.0).toString().removeSuffix(".0")
-
-    fun zoomScript(percent: Int): String =
-        "document.documentElement.style.setProperty('--yr-zoom', '${zoomValue(percent)}')"
 
     /** Scrolls to the element with [id], or puts [paragraph] at the top, as the page opens. */
     private fun scrollScript(id: String?, paragraph: Int?): String {
