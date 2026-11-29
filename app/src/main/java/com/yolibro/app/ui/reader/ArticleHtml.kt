@@ -1,6 +1,8 @@
 package com.yolibro.app.ui.reader
 
 import com.yolibro.app.text.Html
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Element
 import com.yolibro.app.text.SearchText
 
 /**
@@ -49,6 +51,7 @@ internal object ArticleHtml {
     internal fun withoutRepeatedTitle(bodyHtml: String, title: String): String {
         val wanted = comparable(title)
         if (wanted.isEmpty()) return bodyHtml
+        splitTitleRemoved(bodyHtml, wanted)?.let { return it }
         HEADING.find(bodyHtml)?.let { match ->
             if (match.range.first <= 3_000 && comparable(match.groupValues[2]) == wanted) {
                 return bodyHtml.removeRange(match.range)
@@ -67,11 +70,41 @@ internal object ArticleHtml {
         return bodyHtml
     }
 
+    /**
+     * A title spread over the first few short blocks ("<h2>1</h2><p>Los comienzos…:</p>
+     * <p>1931-1933</p>"): the HTML without them, or null if the chapter doesn't start
+     * that way. Up to [MAX_TITLE_PARTS] blocks of at most [MAX_TITLE_PART] characters each.
+     */
+    private fun splitTitleRemoved(bodyHtml: String, wanted: String): String? {
+        val body = Jsoup.parseBodyFragment(bodyHtml).body()
+        val parts = mutableListOf<Element>()
+        var sofar = ""
+        for (el in body.select("h1, h2, h3, h4, h5, h6, p")) {
+            if (el.parents().any { it in parts }) continue
+            val text = el.text()
+            if (text.isBlank()) continue
+            if (text.length > MAX_TITLE_PART || parts.size >= MAX_TITLE_PARTS) return null
+            sofar += comparable(text)
+            parts += el
+            if (sofar == wanted) {
+                if (parts.size < 2) return null // a single block: the checks below handle it
+                parts.forEach { it.remove() }
+                body.ownerDocument()?.outputSettings()?.prettyPrint(false)
+                return body.html()
+            }
+            if (!wanted.startsWith(sofar)) return null
+        }
+        return null
+    }
+
+    private const val MAX_TITLE_PARTS = 5
+    private const val MAX_TITLE_PART = 120
+
     private val FIRST_PARAGRAPH = Regex("(?is)<p\\b[^>]*>(.*?)</p\\s*>")
 
-    /** Text for comparing titles: no tags, case, accents or spaces ("<span>ON</span>E" = "One"). */
+    /** Text for comparing titles: only letters and digits, no case or accents ("<span>ON</span>E" = "One", "1." = "1"). */
     private fun comparable(html: String): String =
-        SearchText.normalize(Html.toPlainText(html)).filterNot { it.isWhitespace() }
+        SearchText.normalize(Html.toPlainText(html)).filter { it.isLetterOrDigit() }
 
     /** [body]: already prepared by [readable] (or our own placeholder). */
     private fun page(

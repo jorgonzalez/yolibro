@@ -6,6 +6,8 @@ build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Chapter titles that a book splits over several short lines ("1" / "Los comienzos de
+  la guerra social:" / "1931-1933") are no longer shown and read twice.
 - Library: search by title or author (accents and capitals don't matter), sort by
   recently read, title, author or progress ("The", "El", "A"… are ignored when sorting
   by title; the choice is remembered), and show all, new, reading or finished books.
