@@ -4,6 +4,12 @@ Versions are `major.minor.patch`, set in `app/build.gradle.kts` (`appVersionName
 The build number (Android `versionCode`) is the number of git commits, and every
 build records its commit id; both show under About in Options.
 
+## Unreleased
+
+- Open EPUB files with yolibro from Files, Gmail or a browser's downloads, or share
+  them to it from any app: they're added to the library (once) and a single book opens
+  straight away.
+
 ## 0.2.0 - 2026-11-29
 
 - Uses less battery: the speech engine is released a minute after reading stops (or

@@ -1,6 +1,9 @@
 package com.yolibro.app.ui
 
+import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.StateFlow
 import com.yolibro.app.ui.shell.NowPlayingBar
 import com.yolibro.app.tts.ArticleSpeaker
 import androidx.compose.ui.Modifier
@@ -33,10 +36,17 @@ private fun readerRoute(bookId: Long) = "book/$bookId"
 
 /** The app's screens: the library, a book being read, and Options. */
 @Composable
-fun YoLibroRoot() {
+fun YoLibroRoot(incoming: StateFlow<List<Uri>>, onIncomingTaken: () -> Unit) {
     val context = LocalContext.current
     val app = remember(context) { context.applicationContext as YoLibroApp }
     val navController = rememberNavController()
+
+    // A book opened with yolibro while another screen is showing: back to the library,
+    // which adds it (and then opens it).
+    val pending by incoming.collectAsStateWithLifecycle()
+    LaunchedEffect(pending) {
+        if (pending.isNotEmpty()) navController.popBackStack(ROUTE_LIBRARY, inclusive = false)
+    }
 
     NavHost(navController = navController, startDestination = ROUTE_LIBRARY) {
         composable(ROUTE_LIBRARY) {
@@ -44,9 +54,13 @@ fun YoLibroRoot() {
             val rate by app.speaker.rate.collectAsStateWithLifecycle()
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f)) {
+                    val newBooks by incoming.collectAsStateWithLifecycle()
                     LibraryScreen(
                         onOpenBook = { navController.navigate(readerRoute(it.id)) },
+                        onOpenBookId = { navController.navigate(readerRoute(it)) },
                         onOpenOptions = { navController.navigate(ROUTE_OPTIONS) },
+                        incoming = newBooks,
+                        onIncomingTaken = onIncomingTaken,
                     )
                 }
                 // While a book is read aloud: what's playing, with its controls.

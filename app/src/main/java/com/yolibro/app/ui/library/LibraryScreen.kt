@@ -38,6 +38,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import android.net.Uri
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,9 +73,26 @@ import kotlin.math.roundToInt
 @Composable
 fun LibraryScreen(
     onOpenBook: (Book) -> Unit,
+    onOpenBookId: (Long) -> Unit = {},
     onOpenOptions: () -> Unit,
+    /** Books opened with or shared to yolibro: added here, the single one then opened. */
+    incoming: List<Uri> = emptyList(),
+    onIncomingTaken: () -> Unit = {},
     vm: LibraryViewModel = viewModel(),
 ) {
+    LaunchedEffect(incoming) {
+        if (incoming.isNotEmpty()) {
+            vm.add(incoming, open = incoming.size == 1)
+            onIncomingTaken()
+        }
+    }
+    val openBook by vm.openBook.collectAsStateWithLifecycle()
+    LaunchedEffect(openBook) {
+        openBook?.let { id ->
+            vm.bookOpened()
+            vm.books.value?.firstOrNull { it.id == id }?.let(onOpenBook) ?: onOpenBookId(id)
+        }
+    }
     val books by vm.books.collectAsStateWithLifecycle()
     val importing by vm.importing.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()

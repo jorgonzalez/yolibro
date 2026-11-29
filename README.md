@@ -38,6 +38,7 @@ This is in version 0.2.0:
 - Reading EPUB 2 and EPUB 3 files (`epub/EpubReader`): details, cover, chapters in
   reading order, table of contents (EPUB 3 nav or EPUB 2 NCX); DRM-protected books
   are refused.
+- Open with yolibro / Share to yolibro: EPUBs from Files, Gmail or downloads are added and opened.
 - Library: add EPUB files (several at once) from the phone, Drive or any storage app;
   the app keeps its own copy and lists each book with cover, author and progress,
   most recently read first. Duplicates are detected; a long press removes a book.
