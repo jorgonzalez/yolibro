@@ -13,8 +13,8 @@ import com.yolibro.app.text.SearchText
 internal object ArticleHtml {
 
     /** The body as shown and the paragraphs read aloud from it, numbered from 1 (0 is the title). */
-    fun readable(bodyHtml: String, title: String): Html.Readable =
-        Html.readable(withoutRepeatedTitle(bodyHtml, title), firstIndex = 1)
+    fun readable(bodyHtml: String, title: String, skipNoteRefs: Boolean = false): Html.Readable =
+        Html.readable(withoutRepeatedTitle(bodyHtml, title), firstIndex = 1, skipNoteRefs = skipNoteRefs)
 
     /**
      * A page with [title] (none shown when blank), a [meta] line and the body already

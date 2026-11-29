@@ -39,4 +39,19 @@ class ReadableHtmlTest {
         assertEquals("https://a.es/", doc.select("a")[1].attr("href"))
         assertTrue(doc.selectFirst("iframe")!!.hasAttr("sandbox"))
     }
+
+    @Test
+    fun noteReferencesCanBeLeftOutOfWhatIsRead() {
+        val html = """<p>de octubre<a href="../Text/notas4.xhtml#nt1" id="rf1"><sup>[1]</sup></a>. En Málaga.</p>
+            <p>Otra frase[12] y un asterisco<sup>*</sup>, y <a epub:type="noteref" href="#n3">nota</a> fin.</p>
+            <p>Ver <a href="#cap3">el capítulo 3</a> y el año 1936<sup>2</sup>.</p>"""
+        assertEquals(
+            listOf("de octubre. En Málaga.", "Otra frase y un asterisco, y fin.", "Ver el capítulo 3 y el año 1936."),
+            Html.readable(html, skipNoteRefs = true).paragraphs,
+        )
+        // Off: read as written.
+        assertEquals("de octubre[1]. En Málaga.", Html.readable(html).paragraphs.first())
+        // The page still shows the markers.
+        assert(Html.readable(html, skipNoteRefs = true).html.contains("[1]"))
+    }
 }

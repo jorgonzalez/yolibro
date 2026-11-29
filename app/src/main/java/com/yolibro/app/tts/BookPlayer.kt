@@ -30,6 +30,8 @@ class BookPlayer(
     private val db: AppDatabase,
     private val files: BookFiles,
     private val scope: CoroutineScope,
+    /** Leave note markers ("text[1]") out of what is read (Options). */
+    private val skipNoteRefs: () -> Boolean = { true },
 ) {
     private class Open(val bookId: Long, val title: String, val language: String?, val reader: EpubReader) {
         val nav = BookNavigation(reader.book)
@@ -55,7 +57,7 @@ class BookPlayer(
                 try {
                     val c = o.reader.book.chapters[i]
                     val title = c.title.orEmpty()
-                    val r = ArticleHtml.readable(o.reader.chapterBody(i), title)
+                    val r = ArticleHtml.readable(o.reader.chapterBody(i), title, skipNoteRefs())
                     (listOf(title) + r.paragraphs).map { it.length }.toIntArray()
                 } catch (e: Exception) {
                     IntArray(0)
@@ -173,7 +175,7 @@ class BookPlayer(
     private fun speak(o: Open, chapter: Int, paragraph: Int, offset: Int): Boolean {
         val c = o.reader.book.chapters.getOrNull(chapter) ?: return false
         val title = c.title.orEmpty()
-        val readable = ArticleHtml.readable(o.reader.chapterBody(chapter), title)
+        val readable = ArticleHtml.readable(o.reader.chapterBody(chapter), title, skipNoteRefs())
         if (title.isBlank() && readable.paragraphs.isEmpty()) return false
         synchronized(lock) { o.paragraphCounts[chapter] = readable.paragraphs.size + 1 }
         val chapterName = o.nav.title(chapter)

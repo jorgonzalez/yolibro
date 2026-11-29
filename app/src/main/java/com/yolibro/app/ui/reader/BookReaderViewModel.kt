@@ -378,7 +378,8 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
             val (html, count) = withContext(Dispatchers.Default) {
                 val body = withContext(Dispatchers.IO) { r.chapterBody(index) }
                 val title = chapter.title.orEmpty()
-                val readable = ArticleHtml.readable(body, title)
+                // Same paragraphs as read aloud ([BookPlayer]), so numbering matches.
+                val readable = ArticleHtml.readable(body, title, skipNoteRefs = !app.settings.readNoteRefs.value)
                 val meta = listOf(b.title, "${n.number(index)} of ${n.count}")
                 ArticleHtml.build(title, meta, readable, b.language, scrollTo = fragment, paragraph = paragraph) to
                     readable.paragraphs.size + 1

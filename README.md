@@ -39,6 +39,7 @@ This is in version 0.1.0, the first release:
   sentence and paragraph buttons also on the lock screen); tap a paragraph to read from it.
 - A pause between paragraphs when reading aloud, adjustable in Options.
 - One bookmark per book: fold the page's top-right corner; Go to bookmark in Contents.
+- Note markers ("text[1]") are skipped when reading aloud, unless turned on in Options.
 - Progress bar (chapter or book) in the reader and on the lock screen, with the time
   left while listening; drag it to move.
 - Sleep timer: stop after this chapter, 2, 3 or 5 chapters, or 10 minutes to 1½ hours.

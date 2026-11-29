@@ -52,6 +52,16 @@ class AppSettings(context: Context) {
         prefs.edit().putString(KEY_PROGRESS_SCOPE, value.name).apply()
     }
 
+    private val _readNoteRefs = MutableStateFlow(prefs.getBoolean(KEY_READ_NOTE_REFS, false))
+
+    /** Whether note markers ("text[1]") are read aloud; off by default, they stay on screen either way. */
+    val readNoteRefs: StateFlow<Boolean> = _readNoteRefs.asStateFlow()
+
+    fun setReadNoteRefs(on: Boolean) {
+        _readNoteRefs.value = on
+        prefs.edit().putBoolean(KEY_READ_NOTE_REFS, on).apply()
+    }
+
     private val _ttsLanguages = MutableStateFlow(
         prefs.getStringSet(KEY_TTS_LANGUAGES, null)
             ?.filter { TtsLanguages.byId(it) != null }?.toSet()
@@ -78,6 +88,7 @@ class AppSettings(context: Context) {
         const val KEY_TTS_LANGUAGES = "tts_languages"
         const val KEY_PARAGRAPH_PAUSE = "paragraph_pause_ms"
         const val KEY_PROGRESS_SCOPE = "progress_scope"
+        const val KEY_READ_NOTE_REFS = "read_note_refs"
     }
 }
 
