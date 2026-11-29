@@ -4,6 +4,19 @@ An Android EPUB reader that reads books aloud: a library of your books, each one
 remembering where you left it, the paragraph being read highlighted and followed on
 screen, and reading that carries on with the screen off.
 
+<p>
+  <img src="docs/screenshots/phone-library.png" width="200" alt="Library: covers, authors and progress; the book being read aloud at the bottom">
+  <img src="docs/screenshots/phone-reader.png" width="200" alt="Reading aloud: the paragraph being read is highlighted; progress bar and read-aloud controls; the folded corner is a bookmark">
+  <img src="docs/screenshots/phone-contents.png" width="200" alt="Contents, with Go to bookmark at the top">
+  <img src="docs/screenshots/phone-options.png" width="200" alt="Options: text size, read-aloud languages, pause between paragraphs, notes, progress bar">
+</p>
+<p>
+  <img src="docs/screenshots/phone-lockscreen.png" width="300" alt="Lock screen: the book and chapter, play/pause, back/next sentence around the progress bar, back/next paragraph">
+</p>
+
+The library, reading aloud (with the bookmark's folded corner), the contents, Options, and
+the lock screen while listening. The books shown are samples made for these screenshots.
+
 It is built on the read-aloud and reader code of
 [yoreader](https://github.com/jorgonzalez/yoreader), an RSS reader by the same author.
 
