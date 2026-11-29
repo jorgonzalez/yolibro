@@ -5,17 +5,19 @@ remembering where you left it, the paragraph being read highlighted and followed
 screen, and reading that carries on with the screen off.
 
 <p>
-  <img src="docs/screenshots/phone-library.png" width="200" alt="Library: covers, authors and progress; the book being read aloud at the bottom">
-  <img src="docs/screenshots/phone-reader.png" width="200" alt="Reading aloud: the paragraph being read is highlighted; progress bar and read-aloud controls; the folded corner is a bookmark">
-  <img src="docs/screenshots/phone-contents.png" width="200" alt="Contents, with Go to bookmark at the top">
-  <img src="docs/screenshots/phone-options.png" width="200" alt="Options: text size, read-aloud languages, pause between paragraphs, notes, progress bar">
+  <img src="docs/screenshots/phone-library.png" width="200" alt="Library: search, sort and filters; covers, authors and progress; the book being read aloud at the bottom">
+  <img src="docs/screenshots/phone-reader.png" width="200" alt="Reading aloud on a sepia page with a serif font: the paragraph being read is highlighted; progress bar and read-aloud controls; the folded corner is a bookmark">
+  <img src="docs/screenshots/phone-search.png" width="200" alt="Search inside the book: each place with its chapter and the words around it">
+  <img src="docs/screenshots/phone-options.png" width="200" alt="Options: text size with a live preview; page (dark, sepia, light), font and line spacing">
 </p>
 <p>
+  <img src="docs/screenshots/phone-contents.png" width="200" alt="Contents, with Go to bookmark at the top">
   <img src="docs/screenshots/phone-lockscreen.png" width="300" alt="Lock screen: the book and chapter, play/pause, back/next sentence around the progress bar, back/next paragraph">
 </p>
 
-The library, reading aloud (with the bookmark's folded corner), the contents, Options, and
-the lock screen while listening. The books shown are samples made for these screenshots.
+The library, reading aloud on a sepia page (with the bookmark's folded corner), search
+inside a book, Options, the contents, and the lock screen while listening. The books
+shown are samples made for these screenshots.
 
 It is built on the read-aloud and reader code of
 [yoreader](https://github.com/jorgonzalez/yoreader), an RSS reader by the same author.
@@ -46,8 +48,9 @@ This is in version 0.3.0:
   Search by title or author, sort (recent, title, author, progress), filter (new,
   reading, finished).
 - Reader: one chapter at a time in the chosen look (dark, sepia or light page; sans or
-  serif; line spacing) and text size, with the book's images; contents (chapters and sections), previous/next chapter, links inside
-  the book with Back to return, web links in the browser. Pages never go online.
+  serif; line spacing) and text size, with the book's images; contents (chapters and
+  sections), previous/next chapter, links inside the book with Back to return, web links
+  in the browser. Pages never go online.
 - Search inside a book: every chapter, all the words typed (case and accents ignored);
   each place shows its chapter and the words around it; Back returns to where you were.
 - Each book remembers its place (chapter and paragraph at the top of the screen) and
@@ -65,7 +68,8 @@ This is in version 0.3.0:
   left while listening; drag it to move.
 - Sleep timer: stop after this chapter, 2, 3 or 5 chapters, or 10 minutes to 1½ hours.
 
-Coming next: fixes from reading real books.
+Coming next: editing a book's title, author and cover in the library (the file itself
+is left as it is), with a way back to the book's own.
 
 Only DRM-free EPUB files are supported.
 
