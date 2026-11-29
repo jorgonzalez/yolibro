@@ -20,16 +20,10 @@ class ArticleHtmlTest {
         assertEquals(body, ArticleHtml.withoutRepeatedTitle(body, "Otro título"))
     }
 
-    @Test
-    fun zoomValueIsAFactor() {
-        assertEquals("1", ArticleHtml.zoomValue(100))
-        assertEquals("1.3", ArticleHtml.zoomValue(130))
-        assertEquals("0.8", ArticleHtml.zoomValue(80))
-    }
 
     @Test
     fun builtPagesCarryTheZoomToken() {
-        assert(ArticleHtml.sample().contains("--yr-zoom: ${ArticleHtml.ZOOM_TOKEN}"))
+        assert(ArticleHtml.sample().contains("style=\"${ArticleHtml.STYLE_TOKEN}\""))
     }
 
     @Test
@@ -65,5 +59,19 @@ class ArticleHtmlTest {
     fun keepsShortOpeningsThatAreNotTheTitle() {
         val body = "<h2>1</h2><p>Era una noche oscura.</p><p>Llovía.</p>"
         assertEquals(body, ArticleHtml.withoutRepeatedTitle(body, "1. Los comienzos de la guerra social"))
+    }
+
+    @Test
+    fun lookBecomesCssVariables() {
+        val look = com.yolibro.app.settings.ReaderLook(
+            130, com.yolibro.app.settings.ReaderTheme.SEPIA, com.yolibro.app.settings.ReaderFont.SERIF,
+            com.yolibro.app.settings.LineSpacing.RELAXED,
+        )
+        val style = look.inlineStyle()
+        assert("--yr-zoom: 1.3" in style)
+        assert("--yr-bg: #F4ECD8" in style)
+        assert("--yr-font: serif" in style)
+        assert("--yr-spacing: 1.8" in style)
+        assert(look.script().contains("setProperty('--yr-bg', '#F4ECD8')"))
     }
 }

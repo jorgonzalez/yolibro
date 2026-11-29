@@ -101,6 +101,9 @@ fun YoLibroRoot(incoming: StateFlow<List<Uri>>, onIncomingTaken: () -> Unit) {
             val paragraphPause by settings.paragraphPause.collectAsStateWithLifecycle()
             val progressScope by settings.progressScope.collectAsStateWithLifecycle()
             val readNoteRefs by settings.readNoteRefs.collectAsStateWithLifecycle()
+            val readerTheme by settings.readerTheme.collectAsStateWithLifecycle()
+            val readerFont by settings.readerFont.collectAsStateWithLifecycle()
+            val lineSpacing by settings.lineSpacing.collectAsStateWithLifecycle()
             val voices by app.speaker.voices.collectAsStateWithLifecycle()
             // Asked again on every return, e.g. after adding voices in Android settings.
             LifecycleResumeEffect(Unit) {
@@ -117,6 +120,12 @@ fun YoLibroRoot(incoming: StateFlow<List<Uri>>, onIncomingTaken: () -> Unit) {
                 onSetProgressScope = settings::setProgressScope,
                 readNoteRefs = readNoteRefs,
                 onSetReadNoteRefs = settings::setReadNoteRefs,
+                readerTheme = readerTheme,
+                onSetReaderTheme = settings::setReaderTheme,
+                readerFont = readerFont,
+                onSetReaderFont = settings::setReaderFont,
+                lineSpacing = lineSpacing,
+                onSetLineSpacing = settings::setLineSpacing,
                 textZoom = textZoom,
                 onSetTextZoom = settings::setTextZoom,
                 onBack = { navController.popBackStack() },

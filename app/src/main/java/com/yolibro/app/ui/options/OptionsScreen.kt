@@ -62,7 +62,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import com.yolibro.app.BuildConfig
+import com.yolibro.app.settings.LineSpacing
 import com.yolibro.app.settings.ParagraphPause
+import com.yolibro.app.settings.ReaderFont
+import com.yolibro.app.settings.ReaderTheme
 import com.yolibro.app.tts.ProgressScope
 import com.yolibro.app.settings.TextZoom
 import androidx.compose.material3.SegmentedButton
@@ -94,6 +97,12 @@ fun OptionsScreen(
     onSetProgressScope: (ProgressScope) -> Unit,
     readNoteRefs: Boolean,
     onSetReadNoteRefs: (Boolean) -> Unit,
+    readerTheme: ReaderTheme,
+    onSetReaderTheme: (ReaderTheme) -> Unit,
+    readerFont: ReaderFont,
+    onSetReaderFont: (ReaderFont) -> Unit,
+    lineSpacing: LineSpacing,
+    onSetLineSpacing: (LineSpacing) -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -168,6 +177,9 @@ fun OptionsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
+            LookChoice("Page", ReaderTheme.entries, readerTheme, { it.label }, onSetReaderTheme)
+            LookChoice("Font", ReaderFont.entries, readerFont, { it.label }, onSetReaderFont)
+            LookChoice("Line spacing", LineSpacing.entries, lineSpacing, { it.label }, onSetLineSpacing)
 
             HorizontalDivider(Modifier.padding(top = 16.dp))
             SectionTitle("Read-aloud languages")
@@ -415,5 +427,31 @@ internal fun OptionRow(
             )
         }
         trailing?.invoke()
+    }
+}
+
+/** A labelled row of segmented choices for the reading look (shown live in the preview above). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> LookChoice(title: String, values: List<T>, selected: T, label: (T) -> String, onPick: (T) -> Unit) {
+    Text(
+        title,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp),
+    )
+    SingleChoiceSegmentedButtonRow(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+    ) {
+        values.forEachIndexed { i, v ->
+            SegmentedButton(
+                selected = v == selected,
+                onClick = { onPick(v) },
+                shape = SegmentedButtonDefaults.itemShape(i, values.size),
+                icon = {},
+                label = { Text(label(v), maxLines = 1, style = MaterialTheme.typography.labelSmall) },
+            )
+        }
     }
 }

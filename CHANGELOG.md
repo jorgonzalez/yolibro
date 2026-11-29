@@ -6,6 +6,9 @@ build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Reading look in Options › Reading: page Dark, Sepia or Light; Sans or Serif font;
+  Compact, Normal, Relaxed or Wide line spacing. Changes show at once in the preview
+  and in the book, without losing your place.
 - Chapter titles that a book splits over several short lines ("1" / "Los comienzos de
   la guerra social:" / "1931-1933") are no longer shown and read twice.
 - Library: search by title or author (accents and capitals don't matter), sort by

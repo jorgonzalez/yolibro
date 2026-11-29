@@ -33,7 +33,8 @@ SHA-256 of yolibro-0.2.0.apk: `fabeb3c9022859396848fd52715cb984b729460e3e587bc10
 
 This is in version 0.2.0:
 
-- Options: book text size (with a live preview) and the read-aloud languages
+- Options: book text size, page (dark, sepia, light), font (sans, serif) and line spacing,
+  with a live preview; the read-aloud languages
   (15 languages, as the phone's voices allow).
 - Reading EPUB 2 and EPUB 3 files (`epub/EpubReader`): details, cover, chapters in
   reading order, table of contents (EPUB 3 nav or EPUB 2 NCX); DRM-protected books
