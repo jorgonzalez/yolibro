@@ -4,7 +4,7 @@ Versions are `major.minor.patch`, set in `app/build.gradle.kts` (`appVersionName
 The build number (Android `versionCode`) is the number of git commits, and every
 build records its commit id; both show under About in Options.
 
-## Unreleased
+## 0.3.0 - 2026-11-29
 
 - Headphone, car and watch buttons control reading: play/pause (also the single
   headset button), and next/previous sentence. yolibro now plays the speech itself
