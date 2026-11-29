@@ -52,4 +52,18 @@ class ArticleHtmlTest {
         val after = "<p>Intro.</p><p>ONE</p>"
         assertEquals(after, ArticleHtml.withoutRepeatedTitle(after, "ONE"))
     }
+
+    @Test
+    fun removesATitleSplitOverSeveralShortBlocks() {
+        val body = """<h2 title="x">1</h2> <p class="tit2">Los comienzos de la guerra social:</p> <p>1931-1933</p>""" +
+            "<p>Un terrateniente de la provincia de Salamanca.</p>"
+        val out = ArticleHtml.withoutRepeatedTitle(body, "1. Los comienzos de la guerra social: 1931-1933")
+        assertEquals(listOf("Un terrateniente de la provincia de Salamanca."), com.yolibro.app.text.Html.readable(out).paragraphs)
+    }
+
+    @Test
+    fun keepsShortOpeningsThatAreNotTheTitle() {
+        val body = "<h2>1</h2><p>Era una noche oscura.</p><p>Llovía.</p>"
+        assertEquals(body, ArticleHtml.withoutRepeatedTitle(body, "1. Los comienzos de la guerra social"))
+    }
 }
