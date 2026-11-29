@@ -84,6 +84,29 @@ class ArticleSpeaker(
     val voices: StateFlow<Set<String>?> = _voices
 
     private var tts: TextToSpeech? = null
+
+    /**
+     * Releasing the engine when it isn't needed: a bound engine keeps its process at the
+     * priority of ours, so it stayed "foreground" for hours after reading ended and used
+     * battery. It is started again (well under a second) the next time it's needed.
+     */
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val release = Runnable {
+        val s = _state.value.status
+        if (s == Status.IDLE || s == Status.PAUSED) {
+            Log.d(TAG, "Releasing the speech engine (not used for a while)")
+            pendingStart = null
+            engineReady = false
+            tts?.shutdown()
+            tts = null
+        }
+    }
+
+    /** Releases the engine after [delayMs] unless it's used again before. */
+    private fun releaseLater(delayMs: Long) {
+        main.removeCallbacks(release)
+        main.postDelayed(release, delayMs)
+    }
     private var engineReady = false
     /** Runs once the engine has initialized. */
     private var pendingStart: (() -> Unit)? = null
@@ -293,6 +316,7 @@ class ArticleSpeaker(
         if (!started) {
             session++
             _state.value = State()
+            releaseLater(RELEASE_IDLE_MS)
         }
     }
 
@@ -303,6 +327,7 @@ class ArticleSpeaker(
         tts?.stop()
         resumeOffset = currentResumePoint(s.position)
         _state.update { it.copy(status = Status.PAUSED) }
+        releaseLater(RELEASE_PAUSED_MS)
     }
 
     /** Continues from the sentence (or word) that was interrupted. */
@@ -320,6 +345,7 @@ class ArticleSpeaker(
         pendingStart = null
         tts?.stop()
         _state.value = State()
+        releaseLater(RELEASE_IDLE_MS)
     }
 
     fun faster() = setRate(SpeechRate.faster(_rate.value))
@@ -386,6 +412,8 @@ class ArticleSpeaker(
     /** Asks the speech engine which voices this phone has (result in [voices]). */
     fun checkVoices() {
         if (engineReady) updateVoices() else startEngine()
+        // Asked from Options: no need to keep the engine once that's answered.
+        if (_state.value.status == Status.IDLE) releaseLater(RELEASE_IDLE_MS)
     }
 
     private fun updateVoices() {
@@ -419,6 +447,7 @@ class ArticleSpeaker(
     fun clearError() = _state.update { it.copy(error = null) }
 
     private fun withEngine(action: () -> Unit) {
+        main.removeCallbacks(release)
         val engine = tts
         if (engine != null && engineReady) {
             action()
@@ -511,12 +540,17 @@ class ArticleSpeaker(
     private fun fail(message: String) {
         session++
         _state.value = State(error = message)
+        releaseLater(RELEASE_IDLE_MS)
     }
 
     private companion object {
         const val TAG = "ArticleSpeaker"
         const val PREFS = "speech"
         const val KEY_RATE = "rate"
+
+        /** The engine is released this long after reading stops, or after a pause. */
+        const val RELEASE_IDLE_MS = 60_000L
+        const val RELEASE_PAUSED_MS = 10 * 60_000L
 
         /** Silence before speech (re)starts, so its first word isn't clipped. */
         const val LEAD_IN_MS = 250L

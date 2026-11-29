@@ -66,6 +66,10 @@ class ReadAloudService : Service() {
     private var noisyRegistered = false
     private var inForeground = false
 
+    /** What the notification and the session's metadata last showed (see [render]). */
+    private var lastShown: List<Any?>? = null
+    private var lastDescribed: List<Any?>? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -151,15 +155,20 @@ class ReadAloudService : Service() {
         }
 
         val progress = player.progress(settings.progressScope.value)
-        session.setMetadata(
-            MediaMetadataCompat.Builder()
-                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, s.title)
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, s.subtitle ?: getString(R.string.app_name))
-                // An estimated length, so Android shows a progress bar (chapter or book, as
-                // chosen in Options) that can be dragged.
-                .apply { progress?.let { putLong(MediaMetadataCompat.METADATA_KEY_DURATION, SpokenTime.millis(it.total, rate)) } }
-                .build()
-        )
+        val duration = progress?.let { SpokenTime.millis(it.total, rate) }
+        val described = listOf(s.title, s.subtitle, duration)
+        if (described != lastDescribed) {
+            lastDescribed = described
+            session.setMetadata(
+                MediaMetadataCompat.Builder()
+                    .putString(MediaMetadataCompat.METADATA_KEY_TITLE, s.title)
+                    .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, s.subtitle ?: getString(R.string.app_name))
+                    // An estimated length, so Android shows a progress bar (chapter or book,
+                    // as chosen in Options) that can be dragged.
+                    .apply { duration?.let { putLong(MediaMetadataCompat.METADATA_KEY_DURATION, it) } }
+                    .build()
+            )
+        }
         session.setPlaybackState(
             PlaybackStateCompat.Builder()
                 .setActions(
@@ -185,6 +194,14 @@ class ReadAloudService : Service() {
                 )
                 .build()
         )
+
+        // The notification only shows title, chapter, playing/paused and speed: post it
+        // again only when one of those changes (the progress position travels in the
+        // session state above). Re-posting at every paragraph woke the system hundreds of
+        // times an hour.
+        val shown = listOf(s.title, s.subtitle, speaking, rate)
+        if (inForeground && shown == lastShown) return
+        lastShown = shown
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_read_aloud)
