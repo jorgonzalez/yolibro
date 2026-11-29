@@ -8,10 +8,14 @@ import androidx.lifecycle.viewModelScope
 import com.yolibro.app.YoLibroApp
 import com.yolibro.app.data.Book
 import com.yolibro.app.data.Library
+import com.yolibro.app.data.LibraryFilter
+import com.yolibro.app.data.LibrarySort
+import com.yolibro.app.data.LibraryView
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -24,6 +28,18 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     /** Null until the first load, so the screen doesn't flash "No books yet". */
     val books: StateFlow<List<Book>?> =
         library.books.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Search text (title and author); filter; sort (kept in settings). */
+    val query = MutableStateFlow("")
+    val filter = MutableStateFlow(LibraryFilter.ALL)
+    val sort: StateFlow<LibrarySort> = app.settings.librarySort
+
+    fun setSort(value: LibrarySort) = app.settings.setLibrarySort(value)
+
+    /** The books listed: searched, filtered and sorted; null until the first load. */
+    val shown: StateFlow<List<Book>?> = combine(books, query, filter, sort) { all, q, f, s ->
+        all?.let { LibraryView.apply(it, q, f, s) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _importing = MutableStateFlow(0)
 

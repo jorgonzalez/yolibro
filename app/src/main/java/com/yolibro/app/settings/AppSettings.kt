@@ -1,6 +1,7 @@
 package com.yolibro.app.settings
 
 import android.content.Context
+import com.yolibro.app.data.LibrarySort
 import com.yolibro.app.tts.ProgressScope
 import com.yolibro.app.tts.TtsLanguages
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,6 +63,18 @@ class AppSettings(context: Context) {
         prefs.edit().putBoolean(KEY_READ_NOTE_REFS, on).apply()
     }
 
+    private val _librarySort = MutableStateFlow(
+        LibrarySort.entries.firstOrNull { it.name == prefs.getString(KEY_LIBRARY_SORT, null) } ?: LibrarySort.RECENT
+    )
+
+    /** How the library list is ordered (kept across restarts). */
+    val librarySort: StateFlow<LibrarySort> = _librarySort.asStateFlow()
+
+    fun setLibrarySort(value: LibrarySort) {
+        _librarySort.value = value
+        prefs.edit().putString(KEY_LIBRARY_SORT, value.name).apply()
+    }
+
     private val _ttsLanguages = MutableStateFlow(
         prefs.getStringSet(KEY_TTS_LANGUAGES, null)
             ?.filter { TtsLanguages.byId(it) != null }?.toSet()
@@ -89,6 +102,7 @@ class AppSettings(context: Context) {
         const val KEY_PARAGRAPH_PAUSE = "paragraph_pause_ms"
         const val KEY_PROGRESS_SCOPE = "progress_scope"
         const val KEY_READ_NOTE_REFS = "read_note_refs"
+        const val KEY_LIBRARY_SORT = "library_sort"
     }
 }
 

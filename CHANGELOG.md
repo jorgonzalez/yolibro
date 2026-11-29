@@ -6,6 +6,9 @@ build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Library: search by title or author (accents and capitals don't matter), sort by
+  recently read, title, author or progress ("The", "El", "A"… are ignored when sorting
+  by title; the choice is remembered), and show all, new, reading or finished books.
 - Open EPUB files with yolibro from Files, Gmail or a browser's downloads, or share
   them to it from any app: they're added to the library (once) and a single book opens
   straight away.

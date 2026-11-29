@@ -38,6 +38,20 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import com.yolibro.app.data.LibrarySort
+import com.yolibro.app.data.LibraryFilter
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TextField
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import android.net.Uri
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -94,6 +108,12 @@ fun LibraryScreen(
         }
     }
     val books by vm.books.collectAsStateWithLifecycle()
+    val shown by vm.shown.collectAsStateWithLifecycle()
+    val query by vm.query.collectAsStateWithLifecycle()
+    val filter by vm.filter.collectAsStateWithLifecycle()
+    val sort by vm.sort.collectAsStateWithLifecycle()
+    var searching by remember { mutableStateOf(false) }
+    var sortMenu by remember { mutableStateOf(false) }
     val importing by vm.importing.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -116,10 +136,65 @@ fun LibraryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("yolibro") },
+                title = {
+                    if (searching) {
+                        val focus = remember { FocusRequester() }
+                        LaunchedEffect(Unit) { focus.requestFocus() }
+                        TextField(
+                            value = query,
+                            onValueChange = { vm.query.value = it },
+                            placeholder = { Text("Title or author") },
+                            singleLine = true,
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(focus),
+                        )
+                    } else {
+                        Text("yolibro")
+                    }
+                },
+                navigationIcon = {
+                    if (searching) {
+                        IconButton(onClick = { searching = false; vm.query.value = "" }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close search")
+                        }
+                    }
+                },
                 actions = {
-                    IconButton(onClick = onOpenOptions) {
-                        Icon(Icons.Default.Settings, contentDescription = "Options")
+                    if (!searching && !books.isNullOrEmpty()) {
+                        IconButton(onClick = { searching = true }) {
+                            Icon(Icons.Default.Search, contentDescription = "Search")
+                        }
+                        Box {
+                            IconButton(onClick = { sortMenu = true }) {
+                                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort: ${sort.label}")
+                            }
+                            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                                LibrarySort.entries.forEach { s ->
+                                    DropdownMenuItem(
+                                        text = { Text(s.label) },
+                                        trailingIcon = if (s == sort) {
+                                            { Icon(Icons.Default.Check, contentDescription = "Current") }
+                                        } else {
+                                            null
+                                        },
+                                        onClick = {
+                                            sortMenu = false
+                                            vm.setSort(s)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (!searching) {
+                        IconButton(onClick = onOpenOptions) {
+                            Icon(Icons.Default.Settings, contentDescription = "Options")
+                        }
                     }
                 },
             )
@@ -139,18 +214,45 @@ fun LibraryScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        val list = books
+        val all = books
+        val list = shown
         when {
-            list == null -> Box(Modifier.padding(padding).fillMaxSize())
-            list.isEmpty() -> EmptyState(
+            all == null || list == null -> Box(Modifier.padding(padding).fillMaxSize())
+            all.isEmpty() -> EmptyState(
                 "No books yet.\n\nTap “Add books” to pick EPUB files from this phone or from Drive. " +
                     "yolibro keeps its own copy of each one.",
                 Modifier.padding(padding),
             )
             else -> LazyColumn(
-                contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(top = 0.dp, bottom = 96.dp),
                 modifier = Modifier.padding(padding),
             ) {
+                item(key = "filters") {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LibraryFilter.entries.forEach { f ->
+                            FilterChip(
+                                selected = f == filter,
+                                onClick = { vm.filter.value = f },
+                                label = { Text(f.label) },
+                            )
+                        }
+                    }
+                }
+                if (list.isEmpty()) {
+                    item(key = "none") {
+                        Text(
+                            "No books match.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(24.dp),
+                        )
+                    }
+                }
                 items(list, key = { it.id }) { book ->
                     BookRow(
                         book = book,
