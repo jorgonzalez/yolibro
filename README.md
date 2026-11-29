@@ -31,7 +31,7 @@ SHA-256 of yolibro-0.1.0.apk: `1064a2b6d518767bbc988196257bd95aed905601fb09d3b6a
 
 ## Current state
 
-This is in version 0.1.0, the first release:
+This is in version 0.2.0:
 
 - Options: book text size (with a live preview) and the read-aloud languages
   (15 languages, as the phone's voices allow).
