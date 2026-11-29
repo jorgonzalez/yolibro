@@ -6,6 +6,9 @@ build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Search inside a book (magnifier in the reader's top bar): every chapter, all the
+  words, ignoring case and accents; each place shows its chapter and the words around
+  it. Opening one goes to that paragraph, and Back returns to where you were.
 - Reading look in Options › Reading: page Dark, Sepia or Light; Sans or Serif font;
   Compact, Normal, Relaxed or Wide line spacing. Changes show at once in the preview
   and in the book, without losing your place.

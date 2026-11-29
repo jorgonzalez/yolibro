@@ -12,6 +12,7 @@ import com.yolibro.app.epub.EpubBook
 import com.yolibro.app.epub.EpubException
 import com.yolibro.app.epub.EpubReader
 import com.yolibro.app.epub.TocEntry
+import com.yolibro.app.text.TextSearch
 import com.yolibro.app.tts.ArticleSpeaker
 import com.yolibro.app.tts.ProgressScope
 import com.yolibro.app.tts.SleepTimer
@@ -328,6 +329,61 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
         _state.update { it.copy(topParagraph = at) }
     }
 
+    /** A search result: where, the chapter's name, and the words around the match. */
+    data class SearchHit(val chapter: Int, val chapterTitle: String?, val paragraph: Int, val snippet: String)
+
+    private val _searchHits = MutableStateFlow<List<SearchHit>?>(null)
+
+    /** Results of the last [search]; null while searching or before any. */
+    val searchHits: StateFlow<List<SearchHit>?> = _searchHits.asStateFlow()
+
+    /** Each chapter's paragraphs (title first), as numbered on the page, kept for repeated searches. */
+    private val chapterText = HashMap<Int, List<String>>()
+    private var searchJob: Job? = null
+
+    /** Searches the whole book for [query] (all words, case and accents ignored). */
+    fun search(query: String) {
+        searchJob?.cancel()
+        val r = reader ?: return
+        val b = book ?: return
+        if (query.trim().length < 2) {
+            _searchHits.value = emptyList()
+            return
+        }
+        _searchHits.value = null
+        searchJob = viewModelScope.launch {
+            val hits = withContext(Dispatchers.Default) {
+                val out = mutableListOf<SearchHit>()
+                for (c in b.readingOrder) {
+                    val text = chapterText.getOrPut(c.index) {
+                        val title = c.title.orEmpty()
+                        val readable = try {
+                            ArticleHtml.readable(r.chapterBody(c.index), title, skipNoteRefs = !app.settings.readNoteRefs.value)
+                        } catch (e: Exception) {
+                            null
+                        }
+                        listOf(title) + readable?.paragraphs.orEmpty()
+                    }
+                    for (h in TextSearch.find(text, query)) {
+                        out += SearchHit(c.index, nav?.title(c.index), h.paragraph, h.snippet)
+                        if (out.size >= MAX_SEARCH_HITS) return@withContext out
+                    }
+                }
+                out
+            }
+            _searchHits.value = hits
+        }
+    }
+
+    /** Opens a search result: its paragraph at the top of the page; Back returns here. */
+    fun openHit(hit: SearchHit) {
+        if (hit.chapter != state.value.chapter || hit.paragraph != paragraph) {
+            history.addLast(state.value.chapter to paragraph)
+            if (history.size > MAX_HISTORY) history.removeFirst()
+        }
+        show(hit.chapter, paragraph = hit.paragraph)
+    }
+
     /** The paragraph now at the top of the screen ([ArticleHtml.AT_END]: scrolled to the end). */
     fun onTopParagraph(top: Int) {
         if (!pageReady) return
@@ -427,5 +483,6 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
     companion object {
         const val ARG_BOOK_ID = "bookId"
         private const val MAX_HISTORY = 50
+        private const val MAX_SEARCH_HITS = 300
     }
 }
