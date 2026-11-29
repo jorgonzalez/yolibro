@@ -482,8 +482,11 @@ class ArticleSpeaker(
         spokenOffset = start
         Log.d(TAG, "Reading part ${first + 1}/${chunks.size} from character $start of ${chunks[first].length}")
         val pause = paragraphPauseMs()
+        // A moment of silence first: the audio output (Bluetooth especially) wakes up
+        // during it, instead of cutting off the first letters of the first word.
+        engine.playSilentUtterance(LEAD_IN_MS, TextToSpeech.QUEUE_FLUSH, "$run:$first:p")
         for (i in first until chunks.size) {
-            val mode = if (i == first) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            val mode = TextToSpeech.QUEUE_ADD
             val from = if (i == first) start else 0
             val text = SpeechText.forSpeech(chunks[i].substring(from), _state.value.language)
             engine.speak(text, mode, null, "$run:$i:$from")
@@ -514,6 +517,9 @@ class ArticleSpeaker(
         const val TAG = "ArticleSpeaker"
         const val PREFS = "speech"
         const val KEY_RATE = "rate"
+
+        /** Silence before speech (re)starts, so its first word isn't clipped. */
+        const val LEAD_IN_MS = 250L
         const val KEY_LANG_PREFIX = "lang:"
     }
 
