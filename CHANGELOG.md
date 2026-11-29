@@ -4,7 +4,7 @@ Versions are `major.minor.patch`, set in `app/build.gradle.kts` (`appVersionName
 The build number (Android `versionCode`) is the number of git commits, and every
 build records its commit id; both show under About in Options.
 
-## Unreleased
+## 0.2.0 - 2026-11-29
 
 - Uses less battery: the speech engine is released a minute after reading stops (or
   ten minutes into a pause) instead of staying active for hours; the notification is
@@ -41,7 +41,6 @@ build records its commit id; both show under About in Options.
 - Back a paragraph / next paragraph buttons (« ») next to the sentence buttons: back
   restarts the paragraph being read (pressed again right after it starts: the one
   before); next skips to the following paragraph, or the next chapter after the last.
-
 - Books that keep several chapters in one file (common in books converted from PDF or
   other formats) are now split into their real chapters, following the table of
   contents: the header shows the chapter you're in, Previous / Next and the counter
