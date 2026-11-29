@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yolibro.app.epub.BookUrls
@@ -84,6 +85,12 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
         readingHere = listening && speech.contentKey == state.chapter.toString() && !state.loading,
         pageKey = state.html,
     )
+    // Off screen (screen off, app in the background), the reader stops following the
+    // voice; it catches up when shown again.
+    LifecycleStartEffect(vm) {
+        vm.setVisible(true)
+        onStopOrDispose { vm.setVisible(false) }
+    }
     val timer by vm.sleepTimer.collectAsStateWithLifecycle()
     val progressScope by vm.progressScope.collectAsStateWithLifecycle()
     // What's left on the timer, updated every few seconds for a minutes timer.

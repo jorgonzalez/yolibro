@@ -150,22 +150,34 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
      */
     private fun followSpeech() {
         viewModelScope.launch {
-            app.speaker.state.collect { s ->
-                val reading = readingThisBook(s)
-                if (wasReading && !reading) takeSavedPlace()
-                wasReading = reading
-                if (!reading) return@collect
-                val chapter = s.contentKey?.toIntOrNull() ?: return@collect
-                if (chapter != state.value.chapter && chapter != speakerChapter) {
-                    speakerChapter = chapter
-                    show(chapter, paragraph = s.paragraph, keepOffset = true)
-                }
-                speakerChapter = chapter
-                if (chapter == state.value.chapter) {
-                    paragraph = s.paragraph
-                    charOffset = s.paragraphOffset
-                }
-            }
+            // Word by word while the screen is on; nothing while it's off (no page is built
+            // for chapters nobody sees): [setVisible] catches up on return.
+            app.speaker.state.collect { s -> if (visible) sync(s) }
+        }
+    }
+
+    /** Whether the reader is on screen (started); set by the screen. */
+    private var visible = true
+
+    fun setVisible(on: Boolean) {
+        visible = on
+        if (on) sync(app.speaker.state.value)
+    }
+
+    private fun sync(s: ArticleSpeaker.State) {
+        val reading = readingThisBook(s)
+        if (wasReading && !reading) takeSavedPlace()
+        wasReading = reading
+        if (!reading) return
+        val chapter = s.contentKey?.toIntOrNull() ?: return
+        if (chapter != state.value.chapter && chapter != speakerChapter) {
+            speakerChapter = chapter
+            show(chapter, paragraph = s.paragraph, keepOffset = true)
+        }
+        speakerChapter = chapter
+        if (chapter == state.value.chapter) {
+            paragraph = s.paragraph
+            charOffset = s.paragraphOffset
         }
     }
 

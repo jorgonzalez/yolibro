@@ -6,6 +6,10 @@ build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Uses less battery: the speech engine is released a minute after reading stops (or
+  ten minutes into a pause) instead of staying active for hours; the notification is
+  only updated when what it shows changes, not at every paragraph; and the reader
+  stops following the voice while the screen is off.
 - The first word after starting, resuming or jumping is no longer clipped: a quarter
   second of silence lets the audio output (Bluetooth especially) wake up first.
 - Book text is justified, like a printed page, with hyphenation in the book's
