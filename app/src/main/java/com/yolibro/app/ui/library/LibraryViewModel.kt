@@ -39,8 +39,20 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         _message.value = null
     }
 
-    /** Adds the picked files one after another and sums up what happened. */
-    fun add(uris: List<Uri>) {
+    private val _openBook = MutableStateFlow<Long?>(null)
+
+    /** A book to open right away (a single file opened with yolibro); cleared with [bookOpened]. */
+    val openBook: StateFlow<Long?> = _openBook.asStateFlow()
+
+    fun bookOpened() {
+        _openBook.value = null
+    }
+
+    /**
+     * Adds the picked files one after another and sums up what happened. With [open], a
+     * single file that is (or already was) in the library is then opened.
+     */
+    fun add(uris: List<Uri>, open: Boolean = false) {
         if (uris.isEmpty()) return
         _importing.update { it + uris.size }
         viewModelScope.launch {
@@ -51,6 +63,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
             _message.value = Library.summary(results)
+            if (open && results.size == 1) {
+                when (val r = results.single()) {
+                    is Library.AddResult.Added -> _openBook.value = r.book.id
+                    is Library.AddResult.AlreadyThere -> _openBook.value = r.book.id
+                    is Library.AddResult.Failed -> Unit
+                }
+            }
         }
     }
 
