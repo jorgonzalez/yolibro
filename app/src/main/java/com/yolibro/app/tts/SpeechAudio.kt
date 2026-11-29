@@ -22,6 +22,10 @@ import java.util.concurrent.Executors
  * word's audio frame), matched against the player's position; engines without them
  * get an estimate by time. Everything here runs on the main thread; the engine's
  * callbacks are posted to it.
+ *
+ * The pause before each piece (a paragraph's pause, or a short one) is silence written
+ * at the start of its file, not a wait between players: when nothing played for a
+ * moment, the sound output took a while to wake and cut the first word.
  */
 internal class SpeechAudio(context: Context, private val events: Events) {
 
@@ -40,18 +44,20 @@ internal class SpeechAudio(context: Context, private val events: Events) {
         fun id(run: Int) = "$run:$index:$from"
     }
 
-    private class Audio(val file: File) {
+    private class Audio(val file: File, val padMs: Long) {
         var sampleRate = 0
         var done = false
         /** The engine's word marks, as it gives them: (start, frame). */
         val marks = ArrayList<Pair<Int, Int>>()
         /** (audio frame, character offset) of each word once checked; null: not usable. */
         var words: List<Pair<Int, Int>>? = null
+        /** Silence at the start of the file actually added (0 if the file couldn't be read). */
+        var silenceMs = 0L
     }
 
     private val appContext = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
-    /** For the word poll and pauses between pieces only: [halt] clears it. */
+    /** For the word poll only: [halt] clears it. */
     private val timers = Handler(Looper.getMainLooper())
     private val background = Executors.newSingleThreadExecutor()
     private val dir = File(appContext.cacheDir, "speech")
@@ -106,9 +112,38 @@ internal class SpeechAudio(context: Context, private val events: Events) {
     fun written(id: String?) = onMain {
         val k = byId[id] ?: return@onMain
         val a = audio[k] ?: return@onMain
-        a.done = true
-        a.words = SpeechMarks.words(a.marks, parts[k].text.length, a.sampleRate, (a.file.length() - 44).coerceAtLeast(0) / 2)
-        if (waiting && k == current) advance(k)
+        val marks = ArrayList(a.marks)
+        val length = parts[k].text.length
+        background.execute {
+            // Read the file, put the pause in front of the speech, and check the word marks.
+            var words: List<Pair<Int, Int>>? = null
+            var silenceMs = 0L
+            var rate = a.sampleRate
+            try {
+                val bytes = a.file.readBytes()
+                val f = Wav.format(bytes)
+                if (f != null) {
+                    rate = f.sampleRate
+                    val padded = if (a.padMs > 0) Wav.withSilenceFirst(bytes, a.padMs) else null
+                    val shift = if (padded != null) {
+                        a.file.writeBytes(padded)
+                        silenceMs = a.padMs
+                        Wav.silenceFrames(rate, a.padMs)
+                    } else 0
+                    words = SpeechMarks.words(marks, length, rate, f.frames.toLong())?.map { (frame, offset) -> frame + shift to offset }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Couldn't read ${a.file.name}", e)
+            }
+            onMain {
+                if (audio[k] !== a) return@onMain
+                a.sampleRate = rate
+                a.words = words
+                a.silenceMs = silenceMs
+                a.done = true
+                if (waiting && k == current) advance(k)
+            }
+        }
     }
 
     fun error(id: String?, message: String) = onMain {
@@ -126,7 +161,8 @@ internal class SpeechAudio(context: Context, private val events: Events) {
         while (requested < parts.size && requested <= current.coerceAtLeast(0) + AHEAD) {
             val k = requested++
             val part = parts[k]
-            val a = Audio(File(dir, "$run-$k.wav"))
+            val pause = if (k == 0) 0L else parts[k - 1].pauseAfterMs
+            val a = Audio(File(dir, "$run-$k.wav"), pause.coerceAtLeast(MIN_SILENCE_MS))
             audio[k] = a
             byId[part.id(run)] = k
             if (!synthesize(part, a.file)) {
@@ -150,17 +186,15 @@ internal class SpeechAudio(context: Context, private val events: Events) {
         waiting = false
         val part = parts[k]
         lastOffset = -1
-        events.at(run, part.index, part.from)
         wakeLock.acquire(WAKE_MS)
         playFile(a.file, onDone = {
+            if (lastOffset == -1) events.at(run, part.index, part.from)
             a.file.delete()
             audio.remove(k)
             val r = run
             if (k == parts.lastIndex) {
                 halt()
                 background.execute { events.ended(r) }
-            } else if (part.pauseAfterMs > 0) {
-                timers.postDelayed({ if (run == r) advance(k + 1) }, part.pauseAfterMs)
             } else {
                 advance(k + 1)
             }
@@ -213,13 +247,18 @@ internal class SpeechAudio(context: Context, private val events: Events) {
             } catch (e: IllegalStateException) {
                 return
             }
-            val total = p.duration.toLong().takeIf { it > 0 } ?: 1L
+            if (ms < a.silenceMs) {
+                // Still in the pause before this piece: the previous one is what was heard last.
+                timers.postDelayed(this, POLL_MS)
+                return
+            }
+            val total = (p.duration.toLong() - a.silenceMs).takeIf { it > 0 } ?: 1L
             val words = a.words
             val offset = if (words != null) {
                 words.lastOrNull { it.first * 1000L / a.sampleRate <= ms }?.second ?: 0
             } else {
                 // No usable word marks from this engine: estimate by time.
-                (part.text.length * ms / total).toInt().coerceIn(0, part.text.length)
+                (part.text.length * (ms - a.silenceMs) / total).toInt().coerceIn(0, part.text.length)
             }
             if (offset != lastOffset) {
                 lastOffset = offset
@@ -280,6 +319,8 @@ internal class SpeechAudio(context: Context, private val events: Events) {
         const val POLL_MS = 150L
         /** Silence before speech (re)starts, so its first word isn't clipped. */
         const val LEAD_IN_MS = 250L
+        /** The least silence at the start of each piece, so a slow start of the player only cuts silence. */
+        const val MIN_SILENCE_MS = 120L
         /** Held while speaking (renewed every piece), so pauses between pieces don't let the CPU sleep. */
         const val WAKE_MS = 10 * 60_000L
     }
