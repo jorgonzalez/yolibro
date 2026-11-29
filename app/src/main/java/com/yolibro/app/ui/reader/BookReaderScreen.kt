@@ -29,6 +29,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.layout.imePadding
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.SnackbarResult
@@ -111,6 +117,7 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
     }
     val context = LocalContext.current
     var showContents by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
     BackHandler(enabled = state.canGoBack) { vm.back() }
 
     Scaffold(
@@ -136,6 +143,11 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
                     }
                 },
                 actions = {
+                    if (state.error == null && state.chapterCount > 0) {
+                        IconButton(onClick = { showSearch = true }) {
+                            Icon(Icons.Default.Search, contentDescription = "Search in the book")
+                        }
+                    }
                     if (state.toc.isNotEmpty() || state.bookmark != null) {
                         IconButton(onClick = { showContents = true }) {
                             Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Contents")
@@ -267,6 +279,15 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
         }
     }
 
+    if (showSearch) {
+        ModalBottomSheet(onDismissRequest = { showSearch = false }) {
+            BookSearch(vm) { hit ->
+                showSearch = false
+                vm.openHit(hit)
+            }
+        }
+    }
+
     if (showContents) {
         ModalBottomSheet(onDismissRequest = { showContents = false }) {
             Contents(
@@ -341,6 +362,67 @@ private fun Contents(
                     fontWeight = if (isCurrent) FontWeight.Bold else null,
                     color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
+            }
+        }
+    }
+}
+
+/** Search in the book: a field, then the matching paragraphs with their chapter. */
+@Composable
+private fun BookSearch(vm: BookReaderViewModel, onOpen: (BookReaderViewModel.SearchHit) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val hits by vm.searchHits.collectAsStateWithLifecycle()
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    // Searches a moment after typing stops.
+    LaunchedEffect(query) {
+        delay(300)
+        vm.search(query)
+    }
+    Column(Modifier.navigationBarsPadding().imePadding()) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text("Search in the book") },
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .focusRequester(focus),
+        )
+        val list = hits
+        when {
+            query.trim().length < 2 -> Unit
+            list == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
+            list.isEmpty() -> Text(
+                "Not found.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(24.dp),
+            )
+            else -> {
+                Text(
+                    if (list.size == 1) "1 place" else "${list.size} places",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp),
+                )
+                LazyColumn {
+                    itemsIndexed(list) { _, hit ->
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpen(hit) }
+                                .padding(horizontal = 24.dp, vertical = 10.dp),
+                        ) {
+                            hit.chapterTitle?.let {
+                                Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            }
+                            Text(hit.snippet, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
             }
         }
     }
