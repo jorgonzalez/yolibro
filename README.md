@@ -22,16 +22,16 @@ It is built on the read-aloud and reader code of
 
 ## Download
 
-**[yolibro-0.2.0.apk](https://github.com/jorgonzalez/yolibro/raw/main/releases/yolibro-0.2.0.apk)**
+**[yolibro-0.3.0.apk](https://github.com/jorgonzalez/yolibro/raw/main/releases/yolibro-0.3.0.apk)**
 (Android 8.0 or newer). Open it on the phone and allow installing from that source
 when asked. What's in each version: [CHANGELOG.md](CHANGELOG.md). All versions are
 in [releases/](releases/).
 
-SHA-256 of yolibro-0.2.0.apk: `fabeb3c9022859396848fd52715cb984b729460e3e587bc107e1adebc1a690a8`
+SHA-256 of yolibro-0.3.0.apk: `5ae480e90a14254ca0db837f58e44b4db383fa0ca19515e62e0db1c65a5e4465`
 
 ## Current state
 
-This is in version 0.2.0:
+This is in version 0.3.0:
 
 - Options: book text size, page (dark, sepia, light), font (sans, serif) and line spacing,
   with a live preview; the read-aloud languages
@@ -45,15 +45,19 @@ This is in version 0.2.0:
   most recently read first. Duplicates are detected; a long press removes a book.
   Search by title or author, sort (recent, title, author, progress), filter (new,
   reading, finished).
-- Reader: one chapter at a time in the app's dark style and chosen text size, with the
-  book's images; contents (chapters and sections), previous/next chapter, links inside
+- Reader: one chapter at a time in the chosen look (dark, sepia or light page; sans or
+  serif; line spacing) and text size, with the book's images; contents (chapters and sections), previous/next chapter, links inside
   the book with Back to return, web links in the browser. Pages never go online.
+- Search inside a book: every chapter, all the words typed (case and accents ignored);
+  each place shows its chapter and the words around it; Back returns to where you were.
 - Each book remembers its place (chapter and paragraph at the top of the screen) and
   reopens there; the library shows each book's progress.
 - Read aloud: from the place shown or where listening stopped, following the text on
   screen, chapter after chapter, also with the screen off; voice language, speed, back
   a sentence / next sentence, back a paragraph / next paragraph, pause and stop (play/pause,
   sentence and paragraph buttons also on the lock screen); tap a paragraph to read from it.
+- Headphone, car and watch buttons: play/pause (also the single headset button), next and
+  previous sentence.
 - A pause between paragraphs when reading aloud, adjustable in Options.
 - One bookmark per book: fold the page's top-right corner; Go to bookmark in Contents.
 - Note markers ("text[1]") are skipped when reading aloud, unless turned on in Options.
