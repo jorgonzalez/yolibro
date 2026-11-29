@@ -6,6 +6,8 @@ build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Book text is justified, like a printed page, with hyphenation in the book's
+  language so the spaces between words don't stretch; headings stay left-aligned.
 - Note markers such as "text[1]" or a superscript ¹ are no longer read aloud (they stay on
   the page and can still be tapped to open the note). Options › Notes › Read note
   numbers turns them back on.

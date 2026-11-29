@@ -124,6 +124,11 @@ internal object ArticleHtml {
         /* The headline grows half as much as the text, so large sizes don't fill the screen with it. */
         h1 { font-size: calc(26px * (0.5 + var(--yr-zoom, 1) / 2)); line-height: 1.25; margin: 0 0 20px; }
         h2, h3, h4 { line-height: 1.3; }
+        /* Book text is justified, like a printed page; hyphenation (in the page's language)
+           keeps the spaces between words from stretching on a narrow screen. */
+        article { text-align: justify; -webkit-hyphens: auto; hyphens: auto; }
+        article h1, article h2, article h3, article h4, article h5, article h6,
+        article figcaption, article pre, article td, article th { text-align: left; -webkit-hyphens: manual; hyphens: manual; }
         img, video, iframe, svg { max-width: 100%; height: auto; border-radius: 6px; }
         figure { margin: 16px 0; }
         figcaption { color: #9AA0AB !important; font-size: calc(14px * var(--yr-zoom, 1)); }
