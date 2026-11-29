@@ -6,6 +6,9 @@ build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Headphone, car and watch buttons control reading: play/pause (also the single
+  headset button), and next/previous sentence. yolibro now plays the speech itself
+  (the voice writes it a few sentences ahead), so Android sends those buttons to it.
 - Search inside a book (magnifier in the reader's top bar): every chapter, all the
   words, ignoring case and accents; each place shows its chapter and the words around
   it. Opening one goes to that paragraph, and Back returns to where you were.

@@ -109,6 +109,23 @@ object SpeechText {
     fun sentenceStarts(text: String): List<Int> =
         listOf(0) + sentenceBreaks(text).map { it.last + 1 }.filter { it < text.length }
 
+    /**
+     * Where to cut [text], from [from] on, into pieces made into audio one at a time:
+     * at sentence starts, each piece at least [size] characters long, except the first,
+     * which only needs [firstSize] (short, so listening starts soon). Starts of the
+     * pieces, [from] first.
+     */
+    fun pieceStarts(text: String, from: Int, firstSize: Int, size: Int): List<Int> {
+        val out = mutableListOf(from)
+        var want = firstSize
+        for (start in sentenceStarts(text)) {
+            if (start <= from || start - out.last() < want) continue
+            out += start
+            want = size
+        }
+        return out
+    }
+
     /** A place in a list of chunks: chunk index and character offset in it. */
     data class Spot(val chunk: Int, val offset: Int)
 
