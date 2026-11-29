@@ -188,4 +188,14 @@ class SpeechTextTest {
         assertEquals(t, SpeechText.forSpeech(t, "es")) // other voices: unchanged
         assertEquals("Ask the Dr. then.", SpeechText.forSpeech("Ask the Dr. then.", "en-GB")) // no name after it
     }
+
+    @Test
+    fun piecesStartShortThenGrowAtSentenceStarts() {
+        val text = "One. Two is longer. Three is longer still. Four. Five is the last one here."
+        // First piece: one sentence; then pieces of at least 30 characters.
+        assertEquals(listOf(0, 5, 43), SpeechText.pieceStarts(text, 0, 1, 30))
+        // From the middle of the text: starts there.
+        assertEquals(listOf(20, 43), SpeechText.pieceStarts(text, 20, 1, 100).take(2))
+        assertEquals(listOf(0), SpeechText.pieceStarts("No breaks at all", 0, 1, 10))
+    }
 }

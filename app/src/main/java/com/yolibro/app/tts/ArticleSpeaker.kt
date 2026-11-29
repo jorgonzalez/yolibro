@@ -85,6 +85,29 @@ class ArticleSpeaker(
 
     private var tts: TextToSpeech? = null
 
+    /** Plays the speech the engine writes to files, so media buttons reach us ([SpeechAudio]). */
+    private val audio = SpeechAudio(context, object : SpeechAudio.Events {
+        override fun at(run: Int, index: Int, offset: Int) {
+            if (run != session) return
+            spokenOffset = offset
+            _state.update { if (it.status == Status.IDLE) it else at(it.copy(status = Status.SPEAKING), index, offset) }
+        }
+
+        override fun ended(run: Int) {
+            if (run == session) finished()
+        }
+
+        override fun failed(run: Int, message: String) {
+            if (run == session) fail(message)
+        }
+    })
+
+    /** Stops the engine and the playback (callers bump [session] first). */
+    private fun halt() {
+        tts?.stop()
+        audio.stop()
+    }
+
     /**
      * Releasing the engine when it isn't needed: a bound engine keeps its process at the
      * priority of ours, so it stayed "foreground" for hours after reading ended and used
@@ -229,7 +252,7 @@ class ArticleSpeaker(
             jumpTo(next)
         } else {
             session++
-            tts?.stop()
+            halt()
             finished()
         }
     }
@@ -270,7 +293,7 @@ class ArticleSpeaker(
             jumpTo(next)
         } else {
             session++
-            tts?.stop()
+            halt()
             finished()
         }
     }
@@ -293,7 +316,7 @@ class ArticleSpeaker(
         when (s.status) {
             Status.SPEAKING -> if (engineReady) {
                 session++
-                tts?.stop()
+                halt()
                 speakFrom(spot.chunk, spot.offset)
             }
             Status.PAUSED -> {
@@ -324,7 +347,7 @@ class ArticleSpeaker(
         val s = _state.value
         if (s.status != Status.SPEAKING) return
         session++ // the stop below triggers callbacks we don't want to act on
-        tts?.stop()
+        halt()
         resumeOffset = currentResumePoint(s.position)
         _state.update { it.copy(status = Status.PAUSED) }
         releaseLater(RELEASE_PAUSED_MS)
@@ -343,7 +366,7 @@ class ArticleSpeaker(
     fun stop() {
         session++
         pendingStart = null
-        tts?.stop()
+        halt()
         _state.value = State()
         releaseLater(RELEASE_IDLE_MS)
     }
@@ -362,7 +385,7 @@ class ArticleSpeaker(
         if (s.status == Status.SPEAKING && engineReady) {
             val offset = currentResumePoint(s.position)
             session++
-            tts?.stop()
+            halt()
             speakFrom(s.position, offset)
         }
     }
@@ -382,7 +405,7 @@ class ArticleSpeaker(
             Status.SPEAKING -> if (engineReady) {
                 val offset = currentResumePoint(s.position)
                 session++
-                tts?.stop()
+                halt()
                 speakFrom(s.position, offset)
             }
             // Paused or starting: the new locale applies when speech (re)starts.
@@ -511,17 +534,29 @@ class ArticleSpeaker(
         spokenOffset = start
         Log.d(TAG, "Reading part ${first + 1}/${chunks.size} from character $start of ${chunks[first].length}")
         val pause = paragraphPauseMs()
-        // A moment of silence first: the audio output (Bluetooth especially) wakes up
-        // during it, instead of cutting off the first letters of the first word.
-        engine.playSilentUtterance(LEAD_IN_MS, TextToSpeech.QUEUE_FLUSH, "$run:$first:p")
-        for (i in first until chunks.size) {
-            val mode = TextToSpeech.QUEUE_ADD
-            val from = if (i == first) start else 0
-            val text = SpeechText.forSpeech(chunks[i].substring(from), _state.value.language)
-            engine.speak(text, mode, null, "$run:$i:$from")
-            // A breath between paragraphs ("p" ids are ignored by the listener).
-            val silence = SpeechText.pauseAfter(chunkParagraph, i, pause)
-            if (silence > 0) engine.playSilentUtterance(silence.toLong(), TextToSpeech.QUEUE_ADD, "$run:$i:p")
+        val language = _state.value.language
+        // Pieces of a few sentences (the first one short, so the voice starts soon), with a
+        // breath after each paragraph.
+        val parts = (first until chunks.size).flatMap { i ->
+            val text = chunks[i]
+            val starts = SpeechText.pieceStarts(text, if (i == first) start else 0, FIRST_PIECE, PIECE)
+            starts.mapIndexed { j, from ->
+                val end = starts.getOrElse(j + 1) { text.length }
+                val last = j == starts.lastIndex
+                SpeechAudio.Part(
+                    i, from, SpeechText.forSpeech(text.substring(from, end), language),
+                    if (last) SpeechText.pauseAfter(chunkParagraph, i, pause).toLong() else 0L,
+                )
+            }
+        }.filter { it.text.isNotBlank() }
+        if (parts.isEmpty()) {
+            finished()
+            return
+        }
+        // QUEUE_FLUSH drops anything an earlier run still had queued.
+        engine.stop()
+        audio.start(run, parts) { part, file ->
+            engine.synthesizeToFile(part.text, null, file, part.id(run)) == TextToSpeech.SUCCESS
         }
         _state.update { at(it.copy(status = Status.SPEAKING), first, start) }
     }
@@ -552,54 +587,36 @@ class ArticleSpeaker(
         const val RELEASE_IDLE_MS = 60_000L
         const val RELEASE_PAUSED_MS = 10 * 60_000L
 
-        /** Silence before speech (re)starts, so its first word isn't clipped. */
-        const val LEAD_IN_MS = 250L
+        /** Characters in the first piece made into audio after a (re)start, and in the others. */
+        const val FIRST_PIECE = 1
+        const val PIECE = 400
         const val KEY_LANG_PREFIX = "lang:"
     }
 
-    /** Utterance ids are "<session>:<chunk index>:<offset of the spoken text in the chunk>". */
-    private data class Utterance(val run: Int, val index: Int, val offset: Int)
-
-    private fun parse(id: String?): Utterance? {
-        val parts = id?.split(':') ?: return null
-        if (parts.getOrNull(2) == "p") return null // a pause between paragraphs
-        val run = parts.getOrNull(0)?.toIntOrNull() ?: return null
-        val index = parts.getOrNull(1)?.toIntOrNull() ?: return null
-        return Utterance(run, index, parts.getOrNull(2)?.toIntOrNull() ?: 0)
-    }
-
+    /** The engine writing pieces to files: passed on to [audio], which plays them. */
     private val listener = object : UtteranceProgressListener() {
-        override fun onStart(utteranceId: String?) {
-            val (run, index, offset) = parse(utteranceId) ?: return
-            if (run != session) return
-            spokenOffset = offset
-            _state.update { at(it.copy(status = Status.SPEAKING), index, offset) }
+        override fun onStart(utteranceId: String?) = Unit
+
+        override fun onBeginSynthesis(utteranceId: String?, sampleRateInHz: Int, audioFormat: Int, channelCount: Int) {
+            audio.began(utteranceId, sampleRateInHz)
         }
 
-        /** The engine is about to speak text[start, end) of this utterance. */
+        /** Text[start, end) of this piece is at audio frame [frame]. */
         override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
-            val (run, index, offset) = parse(utteranceId) ?: return
-            if (run != session) return
-            spokenOffset = offset + start
-            // Progress moves the view along long paragraphs; per-word updates are cheap.
-            _state.update { if (it.status == Status.SPEAKING) at(it, index, offset + start) else it }
+            audio.word(utteranceId, start, frame)
         }
 
         override fun onDone(utteranceId: String?) {
-            val (run, index, _) = parse(utteranceId) ?: return
-            if (run != session) return
-            if (index == chunks.lastIndex) finished()
+            audio.written(utteranceId)
         }
 
         @Deprecated("Deprecated in Java")
         override fun onError(utteranceId: String?) {
-            val (run, _, _) = parse(utteranceId) ?: return
-            if (run == session) fail("Text-to-speech stopped with an error")
+            audio.error(utteranceId, "Text-to-speech stopped with an error")
         }
 
         override fun onError(utteranceId: String?, errorCode: Int) {
-            val (run, _, _) = parse(utteranceId) ?: return
-            if (run == session) fail("Text-to-speech stopped with an error ($errorCode)")
+            audio.error(utteranceId, "Text-to-speech stopped with an error ($errorCode)")
         }
     }
 }
