@@ -51,7 +51,8 @@ This is in version 0.3.1:
   serif; line spacing) and text size, with the book's images; contents (chapters and
   sections), previous/next chapter, links inside the book with Back to return, web links
   in the browser. Pages never go online.
-- Search inside a book: every chapter, all the words typed (case and accents ignored);
+- Search inside a book: every chapter, the words typed together and in order (or, if
+  that finds nothing, all of them anywhere; case, accents and punctuation ignored);
   each place shows its chapter and the words around it; Back returns to where you were.
 - Each book remembers its place (chapter and paragraph at the top of the screen) and
   reopens there; the library shows each book's progress.

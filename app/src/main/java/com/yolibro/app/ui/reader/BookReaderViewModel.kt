@@ -356,26 +356,31 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
         _searchHits.value = null
         searchJob = viewModelScope.launch {
             val hits = withContext(Dispatchers.Default) {
-                val out = mutableListOf<SearchHit>()
-                for (c in b.readingOrder) {
-                    val text = chapterText.getOrPut(c.index) {
-                        val title = c.title.orEmpty()
-                        val readable = try {
-                            ArticleHtml.readable(r.chapterBody(c.index), title, skipNoteRefs = !app.settings.readNoteRefs.value)
-                        } catch (e: Exception) {
-                            null
-                        }
-                        listOf(title) + readable?.paragraphs.orEmpty()
-                    }
-                    for (h in TextSearch.find(text, query)) {
-                        out += SearchHit(c.index, nav?.title(c.index), h.paragraph, h.snippet)
-                        if (out.size >= MAX_SEARCH_HITS) return@withContext out
-                    }
-                }
-                out
+                // The words together first ("En Sevilla"); only if that finds nothing, all of them anywhere.
+                searchBook(r, b, query, TextSearch.Mode.PHRASE).ifEmpty { searchBook(r, b, query, TextSearch.Mode.ALL_WORDS) }
             }
             _searchHits.value = hits
         }
+    }
+
+    private fun searchBook(r: EpubReader, b: EpubBook, query: String, mode: TextSearch.Mode): List<SearchHit> {
+        val out = mutableListOf<SearchHit>()
+        for (c in b.readingOrder) {
+            val text = chapterText.getOrPut(c.index) {
+                val title = c.title.orEmpty()
+                val readable = try {
+                    ArticleHtml.readable(r.chapterBody(c.index), title, skipNoteRefs = !app.settings.readNoteRefs.value)
+                } catch (e: Exception) {
+                    null
+                }
+                listOf(title) + readable?.paragraphs.orEmpty()
+            }
+            for (h in TextSearch.find(text, query, mode = mode)) {
+                out += SearchHit(c.index, nav?.title(c.index), h.paragraph, h.snippet)
+                if (out.size >= MAX_SEARCH_HITS) return out
+            }
+        }
+        return out
     }
 
     /** Opens a search result: its paragraph at the top of the page; Back returns here. */
