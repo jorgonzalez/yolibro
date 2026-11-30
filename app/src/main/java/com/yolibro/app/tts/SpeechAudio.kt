@@ -2,7 +2,8 @@ package com.yolibro.app.tts
 
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.MediaPlayer
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -12,20 +13,22 @@ import java.util.concurrent.Executors
 
 /**
  * Plays speech in our own process: the speech engine writes each piece of text to a
- * WAV file ([Part]), a couple of pieces ahead, and this plays them in order.
+ * WAV file ([Part]), a couple of pieces ahead, and this streams them, one after the
+ * other, into a single audio track for the whole run.
  *
- * Why: Android sends headphone, car and watch media buttons to the app that last
- * played sound. When the engine spoke for us, that was the engine (or whichever app
- * played before it), so the buttons didn't reach our media session.
+ * Why our own playback: Android sends headphone, car and watch media buttons to the
+ * app that last played sound. When the engine spoke for us, that was the engine (or
+ * whichever app played before it), so the buttons didn't reach our media session.
  *
- * Where the voice is comes from the engine's word marks (onRangeStart gives each
- * word's audio frame), matched against the player's position; engines without them
- * get an estimate by time. Everything here runs on the main thread; the engine's
- * callbacks are posted to it.
+ * Why one track: starting a new player for each piece cut the first moment of sound
+ * after the start, so the first word of a paragraph was sometimes half heard ("ando"
+ * for "Cuando"), even after silence. The pause before each piece is silence written
+ * into the stream too, so the sound never stops and restarts until the run ends.
  *
- * The pause before each piece (a paragraph's pause, or a short one) is silence written
- * at the start of its file, not a wait between players: when nothing played for a
- * moment, the sound output took a while to wake and cut the first word.
+ * Where the voice is comes from the track's play position: which piece's frames are
+ * playing, and within it the engine's word marks (onRangeStart gives each word's audio
+ * frame); engines without them get an estimate by time. Everything here runs on the
+ * main thread, except the blocking writes into the track.
  */
 internal class SpeechAudio(context: Context, private val events: Events) {
 
@@ -44,22 +47,26 @@ internal class SpeechAudio(context: Context, private val events: Events) {
         fun id(run: Int) = "$run:$index:$from"
     }
 
-    private class Audio(val file: File, val padMs: Long) {
+    private class Audio(val file: File, val silenceMs: Long) {
         var sampleRate = 0
-        var done = false
         /** The engine's word marks, as it gives them: (start, frame). */
         val marks = ArrayList<Pair<Int, Int>>()
-        /** (audio frame, character offset) of each word once checked; null: not usable. */
+        /** 16-bit mono samples to play, the silence first; null until read. */
+        var pcm: ByteArray? = null
+        /** (audio frame in [pcm], character offset) of each word once checked; null: not usable. */
         var words: List<Pair<Int, Int>>? = null
-        /** Silence at the start of the file actually added (0 if the file couldn't be read). */
-        var silenceMs = 0L
+        /** Where this piece starts in the track (frames), once written to it. */
+        var startFrame = -1L
+        var frames = 0L
     }
 
     private val appContext = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
-    /** For the word poll only: [halt] clears it. */
+    /** For the position poll only: [halt] clears it. */
     private val timers = Handler(Looper.getMainLooper())
     private val background = Executors.newSingleThreadExecutor()
+    /** Writes into the track, waiting while its buffer is full. */
+    private val writer = Executors.newSingleThreadExecutor()
     private val dir = File(appContext.cacheDir, "speech")
     private val wakeLock = (appContext.getSystemService(Context.POWER_SERVICE) as PowerManager)
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "yolibro:speech")
@@ -72,10 +79,16 @@ internal class SpeechAudio(context: Context, private val events: Events) {
     private val byId = HashMap<String, Int>()
     /** The next piece to ask the engine for. */
     private var requested = 0
-    /** The piece playing, or waiting for its audio; -1 during the lead-in silence. */
+    /** The next piece to write into the track, and whether a write is under way. */
+    private var nextToWrite = 0
+    private var writing = false
+    /** The piece being heard; -1 before the first. */
     private var current = -1
-    private var waiting = false
-    private var player: MediaPlayer? = null
+    /** Read by the writer too: a write gives up once its track is no longer this one. */
+    @Volatile private var track: AudioTrack? = null
+    private var trackRate = 0
+    /** Frames written into the track so far. */
+    private var written = 0L
     private var lastOffset = -1
 
     /**
@@ -92,8 +105,7 @@ internal class SpeechAudio(context: Context, private val events: Events) {
         this.synthesize = synthesize
         wakeLock.acquire(WAKE_MS)
         requestMore()
-        current = -1
-        playFile(leadIn(), onDone = { advance(0) })
+        timers.post(poll)
     }
 
     /** Stops playing and forgets the run; the engine's late callbacks are ignored. */
@@ -116,32 +128,38 @@ internal class SpeechAudio(context: Context, private val events: Events) {
         val length = parts[k].text.length
         background.execute {
             // Read the file, put the pause in front of the speech, and check the word marks.
+            var pcm: ByteArray? = null
             var words: List<Pair<Int, Int>>? = null
-            var silenceMs = 0L
             var rate = a.sampleRate
             try {
                 val bytes = a.file.readBytes()
+                a.file.delete()
                 val f = Wav.format(bytes)
-                if (f != null) {
+                if (f != null && f.channels == 1 && f.bitsPerSample == 16) {
                     rate = f.sampleRate
-                    val padded = if (a.padMs > 0) Wav.withSilenceFirst(bytes, a.padMs) else null
-                    val shift = if (padded != null) {
-                        a.file.writeBytes(padded)
-                        silenceMs = a.padMs
-                        Wav.silenceFrames(rate, a.padMs)
-                    } else 0
+                    val padded = Wav.withSilenceFirst(bytes, a.silenceMs)
+                    if (padded != null) pcm = padded.copyOfRange(44, padded.size)
+                    val shift = Wav.silenceFrames(rate, a.silenceMs)
                     words = SpeechMarks.words(marks, length, rate, f.frames.toLong())?.map { (frame, offset) -> frame + shift to offset }
+                } else {
+                    Log.w(TAG, "Not 16-bit mono PCM: ${a.file.name}")
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Couldn't read ${a.file.name}", e)
             }
             onMain {
                 if (audio[k] !== a) return@onMain
+                if (pcm == null) {
+                    val r = run
+                    halt()
+                    events.failed(r, "Couldn't play the speech")
+                    return@onMain
+                }
                 a.sampleRate = rate
                 a.words = words
-                a.silenceMs = silenceMs
-                a.done = true
-                if (waiting && k == current) advance(k)
+                a.pcm = pcm
+                a.frames = pcm.size / 2L
+                feed()
             }
         }
     }
@@ -156,13 +174,13 @@ internal class SpeechAudio(context: Context, private val events: Events) {
 
     private fun find(id: String?): Audio? = byId[id]?.let { audio[it] }
 
-    /** Asks for pieces up to [AHEAD] past the one playing. */
+    /** Asks for pieces up to [AHEAD] past the one being heard. */
     private fun requestMore() {
         while (requested < parts.size && requested <= current.coerceAtLeast(0) + AHEAD) {
             val k = requested++
             val part = parts[k]
-            val pause = if (k == 0) 0L else parts[k - 1].pauseAfterMs
-            val a = Audio(File(dir, "$run-$k.wav"), pause.coerceAtLeast(MIN_SILENCE_MS))
+            val silence = if (k == 0) LEAD_IN_MS else parts[k - 1].pauseAfterMs.coerceAtLeast(MIN_SILENCE_MS)
+            val a = Audio(File(dir, "$run-$k.wav"), silence)
             audio[k] = a
             byId[part.id(run)] = k
             if (!synthesize(part, a.file)) {
@@ -174,137 +192,165 @@ internal class SpeechAudio(context: Context, private val events: Events) {
         }
     }
 
-    /** Plays piece [k] once its audio is ready. */
-    private fun advance(k: Int) {
-        current = k
-        requestMore()
+    /** Writes the next piece into the track once it's ready and the previous one is in. */
+    private fun feed() {
+        if (writing || nextToWrite >= parts.size) return
+        val k = nextToWrite
         val a = audio[k] ?: return
-        if (!a.done) {
-            waiting = true
-            return
-        }
-        waiting = false
-        val part = parts[k]
-        lastOffset = -1
+        val pcm = a.pcm ?: return
+        val t = trackFor(a.sampleRate) ?: return
+        writing = true
+        a.startFrame = written
+        written += a.frames
+        a.pcm = null
         wakeLock.acquire(WAKE_MS)
-        playFile(a.file, onDone = {
-            if (lastOffset == -1) events.at(run, part.index, part.from)
-            a.file.delete()
-            audio.remove(k)
-            val r = run
-            if (k == parts.lastIndex) {
-                halt()
-                background.execute { events.ended(r) }
-            } else {
-                advance(k + 1)
-            }
-        })
-        timers.post(poll)
-    }
-
-    private fun playFile(file: File, onDone: () -> Unit) {
-        releasePlayer()
         val r = run
-        val p = MediaPlayer()
-        try {
-            p.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build()
-            )
-            p.setWakeMode(appContext, PowerManager.PARTIAL_WAKE_LOCK)
-            p.setDataSource(file.path)
-            p.setOnCompletionListener { if (run == r && player === p) onDone() }
-            p.setOnErrorListener { _, what, extra ->
-                Log.w(TAG, "Player error $what/$extra")
-                if (run == r && player === p) {
+        // After the last piece, silence to push its end through the track's buffer.
+        val tail = if (k == parts.lastIndex) ByteArray(a.sampleRate * 2 * (BUFFER_MS + 300) / 1000) else ByteArray(0)
+        writer.execute {
+            var ok = true
+            for (data in listOf(pcm, tail)) {
+                var at = 0
+                while (at < data.size && ok && track === t) {
+                    val n = t.write(data, at, data.size - at, AudioTrack.WRITE_NON_BLOCKING)
+                    when {
+                        n < 0 -> ok = false
+                        n == 0 -> Thread.sleep(WAIT_MS)
+                        else -> at += n
+                    }
+                }
+            }
+            onMain {
+                if (run != r || track !== t) return@onMain
+                writing = false
+                if (!ok) {
                     halt()
                     events.failed(r, "Couldn't play the speech")
+                    return@onMain
                 }
-                true
+                nextToWrite = k + 1
+                feed()
             }
-            p.prepare()
-            player = p
-            p.start()
-        } catch (e: Exception) {
-            Log.w(TAG, "Couldn't play ${file.name}", e)
-            p.release()
-            halt()
-            events.failed(r, "Couldn't play the speech")
         }
     }
 
-    /** Reports the word being heard, a few times a second. */
+    /** The run's track, made for the first piece; null (and the run fails) if the voice changed rate. */
+    private fun trackFor(rate: Int): AudioTrack? {
+        track?.let {
+            if (rate == trackRate) return it
+            Log.w(TAG, "Sample rate changed from $trackRate to $rate")
+            val r = run
+            halt()
+            events.failed(r, "Couldn't play the speech")
+            return null
+        }
+        return try {
+            val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setSampleRate(rate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .build()
+                )
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setBufferSizeInBytes(maxOf(min, rate * 2 * BUFFER_MS / 1000))
+                .build()
+                .also {
+                    it.play()
+                    track = it
+                    trackRate = rate
+                    written = 0
+                }
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't open the audio track", e)
+            val r = run
+            halt()
+            events.failed(r, "Couldn't play the speech")
+            null
+        }
+    }
+
+    /** Follows the track's play position: the piece and word being heard, and the end of the run. */
     private val poll = object : Runnable {
         override fun run() {
-            val p = player ?: return
-            val k = current
-            val a = audio[k] ?: return
-            val part = parts.getOrNull(k) ?: return
-            val ms = try {
-                p.currentPosition.toLong()
-            } catch (e: IllegalStateException) {
-                return
-            }
-            if (ms < a.silenceMs) {
-                // Still in the pause before this piece: the previous one is what was heard last.
-                timers.postDelayed(this, POLL_MS)
-                return
-            }
-            val total = (p.duration.toLong() - a.silenceMs).takeIf { it > 0 } ?: 1L
-            val words = a.words
-            val offset = if (words != null) {
-                words.lastOrNull { it.first * 1000L / a.sampleRate <= ms }?.second ?: 0
-            } else {
-                // No usable word marks from this engine: estimate by time.
-                (part.text.length * (ms - a.silenceMs) / total).toInt().coerceIn(0, part.text.length)
-            }
-            if (offset != lastOffset) {
-                lastOffset = offset
-                events.at(run, part.index, part.from + offset.coerceAtMost(part.text.length))
+            val t = track
+            if (t != null) {
+                val head = t.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+                // The piece being heard: the last one written that has started.
+                var k = current.coerceAtLeast(0)
+                while (audio[k + 1]?.let { it.startFrame in 0..head } == true) k++
+                val a = audio[k]
+                if (a != null && a.startFrame in 0..head) {
+                    if (k != current) {
+                        // The pieces before it are done.
+                        for (j in current.coerceAtLeast(0) until k) audio.remove(j)
+                        current = k
+                        lastOffset = -1
+                        requestMore()
+                    }
+                    report(k, a, head - a.startFrame)
+                    if (k == parts.lastIndex && head >= a.startFrame + a.frames) {
+                        val r = run
+                        halt()
+                        background.execute { events.ended(r) }
+                        return
+                    }
+                }
             }
             timers.postDelayed(this, POLL_MS)
         }
     }
 
-    private fun halt() {
-        timers.removeCallbacksAndMessages(null)
-        releasePlayer()
-        audio.clear()
-        byId.clear()
-        requested = 0
-        waiting = false
-        if (wakeLock.isHeld) wakeLock.release()
-    }
-
-    private fun releasePlayer() {
-        player?.let {
-            player = null
-            try {
-                it.stop()
-            } catch (e: IllegalStateException) {
-                // Not started.
-            }
-            it.release()
+    /** Reports where in piece [k] the voice is, [into] frames after its start. */
+    private fun report(k: Int, a: Audio, into: Long) {
+        val part = parts[k]
+        val ms = into * 1000 / a.sampleRate
+        // Still in the pause before this piece: the previous one is what was heard last.
+        if (ms < a.silenceMs) return
+        val words = a.words
+        val offset = if (words != null) {
+            words.lastOrNull { it.first <= into }?.second ?: 0
+        } else {
+            // No usable word marks from this engine: estimate by time.
+            val total = (a.frames * 1000 / a.sampleRate - a.silenceMs).coerceAtLeast(1)
+            (part.text.length * (ms - a.silenceMs) / total).toInt().coerceIn(0, part.text.length)
+        }
+        if (offset != lastOffset) {
+            lastOffset = offset
+            events.at(run, part.index, part.from + offset.coerceAtMost(part.text.length))
         }
     }
 
-    /** A short silent WAV (16-bit mono), made once. */
-    private fun leadIn(): File {
-        val file = File(appContext.cacheDir, "lead-in.wav")
-        if (file.length() > 44) return file
-        val rate = 16_000
-        val samples = (rate * LEAD_IN_MS / 1000).toInt()
-        val data = samples * 2
-        val header = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN).apply {
-            put("RIFF".toByteArray()); putInt(36 + data); put("WAVE".toByteArray())
-            put("fmt ".toByteArray()); putInt(16); putShort(1); putShort(1); putInt(rate); putInt(rate * 2)
-            putShort(2); putShort(16)
-            put("data".toByteArray()); putInt(data)
-        }.array()
-        file.writeBytes(header + ByteArray(data))
-        return file
+    private fun halt() {
+        timers.removeCallbacksAndMessages(null)
+        track?.let { t ->
+            track = null
+            try {
+                t.pause()
+                t.flush()
+            } catch (e: IllegalStateException) {
+                // Already released.
+            }
+            // After the write under way gives up (it checks [track]).
+            writer.execute { t.release() }
+        }
+        audio.clear()
+        byId.clear()
+        requested = 0
+        nextToWrite = 0
+        writing = false
+        current = -1
+        written = 0
+        lastOffset = -1
+        if (wakeLock.isHeld) wakeLock.release()
     }
 
     private fun onMain(action: () -> Unit) {
@@ -314,14 +360,18 @@ internal class SpeechAudio(context: Context, private val events: Events) {
     private companion object {
         const val TAG = "SpeechAudio"
         const val NONE = Int.MIN_VALUE
-        /** Pieces made ahead of the one playing. */
+        /** Pieces made ahead of the one being heard. */
         const val AHEAD = 2
         const val POLL_MS = 150L
         /** Silence before speech (re)starts, so its first word isn't clipped. */
         const val LEAD_IN_MS = 250L
-        /** The least silence at the start of each piece, so a slow start of the player only cuts silence. */
+        /** The least silence before each later piece. */
         const val MIN_SILENCE_MS = 120L
-        /** Held while speaking (renewed every piece), so pauses between pieces don't let the CPU sleep. */
+        /** How much sound the track holds ahead of what's heard. */
+        const val BUFFER_MS = 500
+        /** How long the writer waits for room in the track. */
+        const val WAIT_MS = 20L
+        /** Held while speaking (renewed every piece), so pauses don't let the CPU sleep. */
         const val WAKE_MS = 10 * 60_000L
     }
 }
