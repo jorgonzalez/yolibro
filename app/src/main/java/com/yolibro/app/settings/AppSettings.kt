@@ -62,6 +62,16 @@ class AppSettings(context: Context) {
         prefs.edit().putString(KEY_PROGRESS_SCOPE, value.name).apply()
     }
 
+    private val _bookBar = MutableStateFlow(prefs.getBoolean(KEY_BOOK_BAR, true))
+
+    /** Whether the reader shows a second bar, for the whole book, at the very bottom (when the main one measures the chapter). */
+    val bookBar: StateFlow<Boolean> = _bookBar.asStateFlow()
+
+    fun setBookBar(on: Boolean) {
+        _bookBar.value = on
+        prefs.edit().putBoolean(KEY_BOOK_BAR, on).apply()
+    }
+
     private val _readNoteRefs = MutableStateFlow(prefs.getBoolean(KEY_READ_NOTE_REFS, false))
 
     /** Whether note markers ("text[1]") are read aloud; off by default, they stay on screen either way. */
@@ -145,6 +155,7 @@ class AppSettings(context: Context) {
         const val KEY_PARAGRAPH_PAUSE = "paragraph_pause_ms"
         const val KEY_PROGRESS_SCOPE = "progress_scope"
         const val KEY_READ_NOTE_REFS = "read_note_refs"
+        const val KEY_BOOK_BAR = "book_bar"
         const val KEY_LIBRARY_SORT = "library_sort"
         const val KEY_READER_THEME = "reader_theme"
         const val KEY_READER_FONT = "reader_font"

@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import com.yolibro.app.tts.ProgressScope
+import androidx.compose.material3.BottomAppBarDefaults
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -99,6 +102,7 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
     }
     val timer by vm.sleepTimer.collectAsStateWithLifecycle()
     val progressScope by vm.progressScope.collectAsStateWithLifecycle()
+    val bookBarOn by vm.bookBar.collectAsStateWithLifecycle()
     // What's left on the timer, updated every few seconds for a minutes timer.
     val timerLabel by produceState<String?>(null, timer) {
         while (true) {
@@ -168,6 +172,8 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
             }
         },
         bottomBar = {
+            // The whole book's bar under everything, when the one above measures the chapter.
+            val bookBar = bookBarOn && progressScope == ProgressScope.CHAPTER && state.error == null && state.html != null
             Column {
                 if (state.error == null && state.html != null) {
                     val (fraction, label) = remember(speech, rate, progressScope, state.topParagraph, state.chapter) {
@@ -200,9 +206,10 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
                         onStopAfterChapters = vm::stopAfterChapters,
                         onStopAfterMinutes = vm::stopAfterMinutes,
                         onCancelTimer = vm::cancelSleepTimer,
+                        atBottom = !bookBar,
                     )
                 } else if (state.error == null && state.chapterCount > 0) {
-                    BottomAppBar {
+                    BottomAppBar(windowInsets = if (bookBar) WindowInsets(0) else BottomAppBarDefaults.windowInsets) {
                         TextButton(onClick = vm::previous, enabled = state.hasPrevious) {
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null)
                             Text("Previous")
@@ -219,6 +226,17 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                         }
                     }
+                }
+                if (bookBar) {
+                    val (fraction, label) = remember(speech, rate, state.topParagraph, state.chapter) {
+                        vm.progressBar(ProgressScope.BOOK, speech, rate)
+                    }
+                    ReaderProgressBar(
+                        fraction = fraction,
+                        label = "Book $label",
+                        onSeek = if (listening) { f -> vm.seekTo(ProgressScope.BOOK, f) } else null,
+                        atBottom = true,
+                    )
                 }
             }
         },

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -29,17 +30,19 @@ import androidx.compose.ui.unit.dp
 /**
  * A thin progress bar above the reader's bottom bar: how far through the chapter or
  * book ([fraction]) with a short [label] ("35% · 12 min left"). When [onSeek] is given
- * (while listening), tapping or dragging it moves reading there.
+ * (while listening), tapping or dragging it moves reading there. [atBottom]: it's the
+ * last thing on screen, so it keeps clear of the system's navigation bar.
  */
 @Composable
-internal fun ReaderProgressBar(fraction: Float, label: String, onSeek: ((Float) -> Unit)?) {
+internal fun ReaderProgressBar(fraction: Float, label: String, onSeek: ((Float) -> Unit)?, atBottom: Boolean = false) {
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shown = (dragging ?: fraction).coerceIn(0f, 1f)
     Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 6.dp),
+                .then(if (atBottom) Modifier.navigationBarsPadding() else Modifier)
+                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = if (atBottom) 4.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             var width by remember { mutableStateOf(1) }
