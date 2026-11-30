@@ -73,13 +73,15 @@ internal fun ReadAloudControls(
     onStopAfterChapters: (Int) -> Unit,
     onStopAfterMinutes: (Int) -> Unit,
     onCancelTimer: () -> Unit,
+    /** False when something is shown below these controls (it keeps clear of the navigation bar instead). */
+    atBottom: Boolean = true,
 ) {
     val speaking = state.status == ArticleSpeaker.Status.SPEAKING || state.status == ArticleSpeaker.Status.PREPARING
     Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
+                .then(if (atBottom) Modifier.navigationBarsPadding() else Modifier)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

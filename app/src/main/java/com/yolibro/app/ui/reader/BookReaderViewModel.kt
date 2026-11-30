@@ -258,6 +258,9 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
     /** What the progress bar measures (Options): the chapter or the whole book. */
     val progressScope: StateFlow<ProgressScope> = app.settings.progressScope
 
+    /** Whether to show the whole book's bar at the very bottom too (Options). */
+    val bookBar: StateFlow<Boolean> = app.settings.bookBar
+
     /** The progress bar: fraction and label, from listening if this book is being read, else from scrolling. */
     fun progressBar(scope: ProgressScope, speech: ArticleSpeaker.State, rate: Float): Pair<Float, String> {
         if (readingThisBook(speech)) {

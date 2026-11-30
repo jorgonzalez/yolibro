@@ -65,7 +65,8 @@ This is in version 0.3.1:
 - One bookmark per book: fold the page's top-right corner; Go to bookmark in Contents.
 - Note markers ("text[1]") are skipped when reading aloud, unless turned on in Options.
 - Progress bar (chapter or book) in the reader and on the lock screen, with the time
-  left while listening; drag it to move.
+  left while listening; drag it to move. When it measures the chapter, a second bar
+  at the very bottom shows the whole book (can be turned off in Options).
 - Sleep timer: stop after this chapter, 2, 3 or 5 chapters, or 10 minutes to 1½ hours.
 
 Coming next: editing a book's title, author and cover in the library (the file itself

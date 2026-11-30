@@ -95,6 +95,8 @@ fun OptionsScreen(
     onSetParagraphPause: (Int) -> Unit,
     progressScope: ProgressScope,
     onSetProgressScope: (ProgressScope) -> Unit,
+    bookBar: Boolean,
+    onSetBookBar: (Boolean) -> Unit,
     readNoteRefs: Boolean,
     onSetReadNoteRefs: (Boolean) -> Unit,
     readerTheme: ReaderTheme,
@@ -253,6 +255,24 @@ fun OptionsScreen(
                         label = { Text(if (scope == ProgressScope.CHAPTER) "Chapter" else "Book") },
                     )
                 }
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = bookBar, role = Role.Switch, onValueChange = onSetBookBar)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Book progress at the bottom", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "A second bar at the very bottom of the reader for the whole book, " +
+                            "when the bar above measures the chapter.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = bookBar, onCheckedChange = null, modifier = Modifier.padding(start = 16.dp))
             }
 
             HorizontalDivider(Modifier.padding(top = 8.dp))
