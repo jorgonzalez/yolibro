@@ -22,6 +22,24 @@ class TextSearchTest {
     }
 
     @Test
+    fun phraseNeedsTheWordsTogetherFromAWordStart() {
+        val text = listOf(
+            "En Sevilla, al igual que en Huelva, los «desmanes» se exageraron.",
+            "Llegaron a Sevilla en agosto, también en tren.",
+            "Los caciques locales, en Sevilla y en Córdoba, callaron.",
+        )
+        fun phrase(q: String) = TextSearch.find(text, q, mode = TextSearch.Mode.PHRASE).map { it.paragraph }
+        assertEquals(listOf(0, 2), phrase("En Sevilla, "))
+        assertEquals(listOf(0, 1, 2), TextSearch.find(text, "En Sevilla, ").map { it.paragraph })
+        assertEquals(listOf(2), phrase("caciques LOCALES en"))
+        assertEquals(listOf(2), phrase("cordoba")) // Córdoba
+        assertEquals(listOf(1), phrase("tamb")) // the start of a word, while typing
+        assertEquals(emptyList<Int>(), phrase("ambien")) // not from inside one
+        val hit = TextSearch.find(text, "igual que", around = 8, mode = TextSearch.Mode.PHRASE).single()
+        assertTrue(hit.snippet, "al igual que en" in hit.snippet)
+    }
+
+    @Test
     fun snippetsShowTheMatchWithEllipses() {
         val hit = TextSearch.find(paragraphs, "twelve", around = 15).single()
         assertTrue(hit.snippet, hit.snippet.startsWith("…") && hit.snippet.endsWith("…"))
