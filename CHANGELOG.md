@@ -10,6 +10,9 @@ build records its commit id; both show under About in Options.
   shows how far you are in the whole book (and, while listening, the time left; drag
   it to move). It's on by default when the main bar measures the chapter; turn it
   off in Options › Progress bar.
+- Fixed: the first word of a paragraph could still be half heard ("ando" for
+  "Cuando"). Reading aloud now plays one continuous stream for the whole session,
+  pauses included, instead of starting a new player for each piece of speech.
 - Search inside a book finds the words together and in order first ("En Sevilla"
   finds that phrase, not every paragraph with "en" and "Sevilla"), from the start of
   a word; only if there's no such place does it look for all the words anywhere.
