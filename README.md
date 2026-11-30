@@ -24,16 +24,16 @@ It is built on the read-aloud and reader code of
 
 ## Download
 
-**[yolibro-0.3.0.apk](https://github.com/jorgonzalez/yolibro/raw/main/releases/yolibro-0.3.0.apk)**
+**[yolibro-0.3.1.apk](https://github.com/jorgonzalez/yolibro/raw/main/releases/yolibro-0.3.1.apk)**
 (Android 8.0 or newer). Open it on the phone and allow installing from that source
 when asked. What's in each version: [CHANGELOG.md](CHANGELOG.md). All versions are
 in [releases/](releases/).
 
-SHA-256 of yolibro-0.3.0.apk: `5ae480e90a14254ca0db837f58e44b4db383fa0ca19515e62e0db1c65a5e4465`
+SHA-256 of yolibro-0.3.1.apk: `7e0243cf31adcab96790b54a625bce8093c0ab8e8870fb345a9276bc8aa2a9db`
 
 ## Current state
 
-This is in version 0.3.0:
+This is in version 0.3.1:
 
 - Options: book text size, page (dark, sepia, light), font (sans, serif) and line spacing,
   with a live preview; the read-aloud languages
