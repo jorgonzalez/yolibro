@@ -4,7 +4,7 @@ Versions are `major.minor.patch`, set in `app/build.gradle.kts` (`appVersionName
 The build number (Android `versionCode`) is the number of git commits, and every
 build records its commit id; both show under About in Options.
 
-## Unreleased
+## 0.3.1 - 2026-11-30
 
 - Fixed: the first word of a paragraph was sometimes cut off when reading aloud. The
   pause between paragraphs is now silence inside the speech, so the sound never stops
