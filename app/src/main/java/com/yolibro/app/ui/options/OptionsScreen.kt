@@ -97,6 +97,8 @@ fun OptionsScreen(
     onSetProgressScope: (ProgressScope) -> Unit,
     bookBar: Boolean,
     onSetBookBar: (Boolean) -> Unit,
+    koboWrite: Boolean,
+    onSetKoboWrite: (Boolean) -> Unit,
     readNoteRefs: Boolean,
     onSetReadNoteRefs: (Boolean) -> Unit,
     readerTheme: ReaderTheme,
@@ -273,6 +275,27 @@ fun OptionsScreen(
                     )
                 }
                 Switch(checked = bookBar, onCheckedChange = null, modifier = Modifier.padding(start = 16.dp))
+            }
+
+            HorizontalDivider(Modifier.padding(top = 8.dp))
+            SectionTitle("Kobo")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = koboWrite, role = Role.Switch, onValueChange = onSetKoboWrite)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Write reading places to the Kobo", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "When syncing, yolibro can put your place into the Kobo's own list of books " +
+                            "(a backup of it is kept first). When off, places only go from the Kobo to yolibro.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = koboWrite, onCheckedChange = null, modifier = Modifier.padding(start = 16.dp))
             }
 
             HorizontalDivider(Modifier.padding(top = 8.dp))

@@ -70,6 +70,128 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Which way to sync a book whose place differs. */
+    enum class Direction { TO_YOLIBRO, TO_KOBO, LEAVE }
+
+    /**
+     * A linked book whose place isn't the same on both sides: each side's place for
+     * people ([koboSpot], [yolibroSpot]) and when it was reached, Kobo's place in yolibro's
+     * terms ([koboPlace], null if the Kobo hasn't opened it), and the suggested direction
+     * (from the side read last).
+     */
+    data class Difference(
+        val book: Book,
+        val kobo: KoboBook,
+        val koboPlace: KoboPlaces.Place?,
+        val koboSpot: KoboPlaces.Spot?,
+        val yolibroSpot: KoboPlaces.Spot?,
+        val koboAt: Long?,
+        val yolibroAt: Long?,
+        val suggested: Direction,
+    )
+
+    private val _differences = MutableStateFlow<List<Difference>>(emptyList())
+    val differences: StateFlow<List<Difference>> = _differences.asStateFlow()
+
+    private val _choices = MutableStateFlow<Map<Long, Direction>>(emptyMap())
+    /** What the user chose per book (else the suggestion). */
+    val choices: StateFlow<Map<Long, Direction>> = _choices.asStateFlow()
+
+    fun choose(bookId: Long, direction: Direction) = _choices.update { it + (bookId to direction) }
+
+    /** Whether yolibro may write places into the Kobo's database (Options). */
+    val writeToKobo: StateFlow<Boolean> = app.settings.koboWrite
+
+    /** Compares the places of the linked books (after reading the Kobo, and after syncing). */
+    private suspend fun compare(koboBooks: List<KoboBook>) {
+        val skip = !app.settings.readNoteRefs.value
+        val found = withContext(Dispatchers.IO) {
+            val books = app.database.books().allNow().filter { it.koboPath != null }.associateBy { it.koboPath }
+            koboBooks.mapNotNull { k ->
+                val book = books[k.path] ?: return@mapNotNull null
+                val file = app.bookFiles.bookFile(book)
+                try {
+                    val place = KoboPlaces.toYolibro(file, k, skip)
+                    val yolibroAt = book.positionAt ?: book.lastOpenedAt
+                    val same = if (place == null) {
+                        // Not opened on the Kobo: the same as long as yolibro hasn't moved on either.
+                        yolibroAt == null || (book.chapterIndex == 0 && book.paragraph <= 1)
+                    } else {
+                        place.chapter == book.chapterIndex && kotlin.math.abs(place.paragraph - book.paragraph) <= 1
+                    }
+                    if (same) return@mapNotNull null
+                    val koboNewer = (k.lastRead ?: 0L) > (yolibroAt ?: 0L)
+                    Difference(
+                        book = book,
+                        kobo = k,
+                        koboPlace = place,
+                        koboSpot = place?.let { KoboPlaces.describe(file, it.chapter, it.paragraph, skip) },
+                        yolibroSpot = KoboPlaces.describe(file, book.chapterIndex, book.paragraph, skip),
+                        koboAt = k.lastRead,
+                        yolibroAt = yolibroAt,
+                        suggested = when {
+                            koboNewer && place != null -> Direction.TO_YOLIBRO
+                            app.settings.koboWrite.value -> Direction.TO_KOBO
+                            else -> Direction.LEAVE
+                        },
+                    )
+                } catch (e: Exception) {
+                    null
+                }
+            }
+        }
+        _differences.value = found
+        _choices.update { chosen -> chosen.filterKeys { id -> found.any { it.book.id == id } } }
+    }
+
+    /** Syncs each differing book the way chosen (or suggested); then reads the Kobo again. */
+    fun sync() {
+        if (_adding.value) return
+        val todo = _differences.value.map { it to (_choices.value[it.book.id] ?: it.suggested) }.filter { it.second != Direction.LEAVE }
+        if (todo.isEmpty()) return
+        _adding.value = true
+        viewModelScope.launch {
+            val skip = !app.settings.readNoteRefs.value
+            val books = app.database.books()
+            var toYolibro = 0
+            val updates = ArrayList<KoboDevice.PlaceUpdate>()
+            for ((d, direction) in todo) {
+                when (direction) {
+                    Direction.TO_YOLIBRO -> d.koboPlace?.let { p ->
+                        stopReading(d.book.id)
+                        books.takePosition(d.book.id, p.chapter, p.paragraph, d.kobo.percentRead / 100f, d.koboAt ?: System.currentTimeMillis())
+                        toYolibro++
+                    }
+                    Direction.TO_KOBO -> if (app.settings.koboWrite.value) {
+                        val w = withContext(Dispatchers.IO) {
+                            KoboPlaces.toKobo(app.bookFiles.bookFile(d.book), d.book.chapterIndex, d.book.paragraph, skip)
+                        }
+                        if (w != null) {
+                            updates += KoboDevice.PlaceUpdate(
+                                path = d.kobo.path,
+                                bookmark = w.bookmark,
+                                chapterProgress = w.chapterProgress,
+                                percent = (d.book.progress * 100).toInt(),
+                                at = d.yolibroAt ?: System.currentTimeMillis(),
+                            )
+                        }
+                    }
+                    Direction.LEAVE -> Unit
+                }
+            }
+            val written = withContext(Dispatchers.IO) { kobo.writePlaces(updates, File(app.filesDir, "kobo-backups")) }
+            _adding.value = false
+            _message.value = listOfNotNull(
+                toYolibro.takeIf { it > 0 }?.let { if (it == 1) "1 book now at its Kobo page" else "$it books now at their Kobo pages" },
+                written.updated.takeIf { it > 0 }?.let {
+                    (if (it == 1) "1 place written to the Kobo" else "$it places written to the Kobo") + "; it opens there once unplugged"
+                },
+                written.problem,
+            ).joinToString("; ").replaceFirstChar { it.uppercase() }.ifEmpty { "Nothing to sync" }
+            refresh()
+        }
+    }
+
     /** yolibro's books for the Kobo screen: not on the Kobo yet ([toSend]), or sent and not yet added by it ([waiting]). */
     data class Yours(val toSend: List<Book>, val waiting: List<Book>)
 
@@ -167,12 +289,14 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
             if (_status.value !is Status.Ready) _status.value = Status.Reading
-            _status.value = withContext(Dispatchers.IO) {
+            val status = withContext(Dispatchers.IO) {
                 when {
                     !kobo.isKobo() -> Status.NotPlugged
                     else -> kobo.books()?.let { Status.Ready(it) } ?: Status.Unreadable
                 }
             }
+            _status.value = status
+            if (status is Status.Ready) compare(status.books) else _differences.value = emptyList()
         }
     }
 
@@ -254,8 +378,8 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
         val koboTime = k.lastRead ?: return false
         val book = when (result) {
             is Library.AddResult.Added -> result.book
-            is Library.AddResult.Replaced -> result.book.takeIf { koboTime > (it.lastOpenedAt ?: 0L) }
-            is Library.AddResult.AlreadyThere -> result.book.takeIf { koboTime > (it.lastOpenedAt ?: 0L) }
+            is Library.AddResult.Replaced -> result.book.takeIf { koboTime > (it.positionAt ?: it.lastOpenedAt ?: 0L) }
+            is Library.AddResult.AlreadyThere -> result.book.takeIf { koboTime > (it.positionAt ?: it.lastOpenedAt ?: 0L) }
             is Library.AddResult.Failed -> null
         } ?: return false
         return withContext(Dispatchers.IO) {
@@ -265,7 +389,7 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
                 null
             } ?: return@withContext false
             val books = app.database.books()
-            books.savePosition(book.id, place.chapter, place.paragraph, 0, k.percentRead / 100f)
+            books.takePosition(book.id, place.chapter, place.paragraph, k.percentRead / 100f, koboTime)
             books.markOpened(book.id, koboTime)
             true
         }

@@ -1,5 +1,6 @@
 package com.yolibro.app.kobo
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.database.Cursor
@@ -106,6 +107,97 @@ class KoboDevice(context: Context, private val tree: () -> Uri?) {
         }
     }
 
+    /** A place to write into Kobo's database for the book at [path] (from the top folder). */
+    data class PlaceUpdate(val path: String, val bookmark: String, val chapterProgress: Double, val percent: Int, val at: Long)
+
+    /** What [writePlaces] did: places written, books the Kobo doesn't know yet, or why nothing was written. */
+    data class Written(val updated: Int, val notOnKobo: Int, val problem: String? = null)
+
+    /**
+     * Writes reading places into Kobo's database, as Calibre does: the database is copied
+     * (a backup kept on the phone, the last few, and one next to it on the Kobo), the copy
+     * changed, and written back over it, through to the drive and its size checked. Nothing
+     * is written while the Kobo has unsaved changes (a write-ahead log next to it).
+     */
+    fun writePlaces(updates: List<PlaceUpdate>, backups: File): Written {
+        if (updates.isEmpty()) return Written(0, 0)
+        val tree = tree() ?: return Written(0, 0, "The Kobo isn't connected")
+        val dbUri = documentUri(tree, KoboPaths.DATABASE)
+        if (exists(documentUri(tree, KoboPaths.DATABASE + "-wal")) || exists(documentUri(tree, KoboPaths.DATABASE + "-journal"))) {
+            return Written(0, 0, "The Kobo is still saving; unplug it, plug it in again and tap Connect")
+        }
+        val work = File(appContext.cacheDir, "kobo/write.sqlite")
+        work.parentFile?.mkdirs()
+        return try {
+            val input = open(KoboPaths.DATABASE) ?: return Written(0, 0, "The Kobo isn't connected")
+            input.use { i -> work.outputStream().use { i.copyTo(it) } }
+            val original = work.length()
+            // Backups: on the phone (the last few), and next to the database on the Kobo.
+            backups.mkdirs()
+            work.copyTo(File(backups, "KoboReader-${System.currentTimeMillis()}.sqlite"))
+            backups.listFiles()?.sortedByDescending { it.name }?.drop(BACKUPS)?.forEach { it.delete() }
+            writeOver(tree, KoboPaths.DATABASE + BACKUP, work, create = true)
+                ?: return Written(0, 0, "Couldn't back up the Kobo's database")
+
+            var updated = 0
+            var missing = 0
+            // NO_LOCALIZED_COLLATORS: Android adds no table of its own to Kobo's database.
+            SQLiteDatabase.openDatabase(work.path, null, SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS).use { db ->
+                val columns = db.rawQuery("PRAGMA table_info(content)", null).use { c ->
+                    buildSet { while (c.moveToNext()) add(c.getString(1)) }
+                }
+                db.beginTransaction()
+                try {
+                    for (u in updates) {
+                        val values = ContentValues().apply {
+                            put("ChapterIDBookmarked", u.bookmark)
+                            put("___PercentRead", u.percent.coerceIn(0, 100))
+                            put("DateLastRead", KoboPaths.isoTime(u.at))
+                            put("ReadStatus", if (u.percent >= 100) 2 else 1)
+                            if ("FirstTimeReading" in columns) put("FirstTimeReading", "false")
+                            if ("CurrentChapterProgress" in columns) put("CurrentChapterProgress", u.chapterProgress)
+                            if ("adobe_location" in columns) putNull("adobe_location")
+                        }
+                        val n = db.update("content", values, "ContentID = ? AND ContentType = 6", arrayOf(KoboPaths.ON_BOARD + u.path))
+                        if (n > 0) updated++ else missing++
+                    }
+                    db.setTransactionSuccessful()
+                } finally {
+                    db.endTransaction()
+                }
+            }
+            if (updated == 0) return Written(0, missing)
+            if (work.length() < original / 2) return Written(0, missing, "Something went wrong changing the Kobo's database; nothing was written")
+            writeOver(tree, KoboPaths.DATABASE, work, create = false)
+                ?: return Written(0, missing, "Couldn't write to the Kobo; its database is backed up on the phone and on the Kobo")
+            Written(updated, missing)
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't write places to the Kobo", e)
+            Written(0, 0, "Couldn't write to the Kobo (${e.message})")
+        } finally {
+            work.delete()
+        }
+    }
+
+    /** Writes [file] over [path] (made if [create]), through to the drive; its size checked. Null if that failed. */
+    private fun writeOver(tree: Uri, path: String, file: File, create: Boolean): Uri? {
+        var doc = documentUri(tree, path)
+        if (!exists(doc)) {
+            if (!create) return null
+            val parent = documentUri(tree, path.substringBeforeLast('/', ""))
+            doc = DocumentsContract.createDocument(resolver, parent, "application/octet-stream", path.substringAfterLast('/')) ?: return null
+        }
+        val pfd = resolver.openFileDescriptor(doc, "wt") ?: return null
+        pfd.use {
+            java.io.FileOutputStream(it.fileDescriptor).let { out ->
+                file.inputStream().use { input -> input.copyTo(out) }
+                out.flush()
+                out.fd.sync()
+            }
+        }
+        return doc.takeIf { size(it) == file.length() }
+    }
+
     /** The file's size as the Kobo's drive reports it; null if unknown. */
     private fun size(uri: Uri): Long? = try {
         resolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_SIZE), null, null, null)?.use {
@@ -195,6 +287,9 @@ class KoboDevice(context: Context, private val tree: () -> Uri?) {
         /** Where books sent from yolibro go on the Kobo. */
         const val FOLDER = "yolibro"
         const val KEPUB = ".kepub.epub"
+        /** The copy of Kobo's database kept next to it before yolibro writes to it. */
+        const val BACKUP = ".yolibro-backup"
+        private const val BACKUPS = 3
 
         /** A file name for a book on the Kobo: "Author - Title.kepub.epub", without characters drives refuse. */
         fun fileName(title: String, authors: String): String {

@@ -53,6 +53,9 @@ object KoboPaths {
         }
     }
 
+    /** Epoch ms as Kobo writes times: "2026-12-01T10:02:43Z". */
+    fun isoTime(ms: Long): String = Instant.ofEpochSecond(ms / 1000).toString()
+
     /** Whether [mime] is a book yolibro can open (EPUB or kepub; not PDF). */
     fun isEpub(mime: String?): Boolean =
         mime == "application/epub+zip" || mime == "application/x-kobo-epub+zip"

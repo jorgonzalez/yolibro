@@ -62,6 +62,30 @@ class KoboPlacesTest {
     }
 
     @Test
+    fun yolibrosPlaceAsTheKoboWritesIt() {
+        val file = kepub()
+        assertEquals(KoboPlaces.KoboWrite("text/part2.xhtml#kobo.3.1", 0.5), KoboPlaces.toKobo(file, 1, 3, false))
+        assertEquals("text/part1.xhtml#kobo.1.1", KoboPlaces.toKobo(file, 0, 1, false)!!.bookmark)
+        // No such paragraph: the file only.
+        assertEquals("text/part1.xhtml", KoboPlaces.toKobo(file, 0, 0, false)!!.bookmark)
+        assertNull(KoboPlaces.toKobo(file, 9, 1, false))
+        // And back again: the same paragraph.
+        for (p in 1..4) {
+            val w = KoboPlaces.toKobo(file, 1, p, false)!!
+            assertEquals(KoboPlaces.Place(1, p), KoboPlaces.toYolibro(file, kobo(w.bookmark, w.chapterProgress), false))
+        }
+    }
+
+    @Test
+    fun placesForPeople() {
+        val file = kepub()
+        assertEquals(KoboPlaces.Spot("Part 2", "First sentence of 2. Second one."), KoboPlaces.describe(file, 1, 2, false))
+        assertEquals("one two three…", KoboPlaces.words("one  two three four", 3))
+        assertEquals("one two", KoboPlaces.words(" one two ", 3))
+        assertEquals("2026-12-01T10:02:43Z", KoboPaths.isoTime(1_796_119_363_789L))
+    }
+
+    @Test
     fun noPlaceOrAnotherBook() {
         val file = kepub()
         assertNull(KoboPlaces.toYolibro(file, kobo(null), false))

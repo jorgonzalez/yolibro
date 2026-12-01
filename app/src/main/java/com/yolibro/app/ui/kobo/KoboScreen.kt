@@ -1,6 +1,10 @@
 package com.yolibro.app.ui.kobo
 
 import android.net.Uri
+import android.text.format.DateUtils
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +76,10 @@ fun KoboScreen(onBack: () -> Unit, vm: KoboViewModel = viewModel()) {
     val plugged by vm.plugged.collectAsStateWithLifecycle()
     val yours by vm.yours.collectAsStateWithLifecycle()
     val toSend by vm.toSend.collectAsStateWithLifecycle()
+    val differences by vm.differences.collectAsStateWithLifecycle()
+    val choices by vm.choices.collectAsStateWithLifecycle()
+    val writeToKobo by vm.writeToKobo.collectAsStateWithLifecycle()
+    val toSync = differences.count { (choices[it.book.id] ?: it.suggested) != KoboViewModel.Direction.LEAVE }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) {
         message?.let {
@@ -106,7 +114,7 @@ fun KoboScreen(onBack: () -> Unit, vm: KoboViewModel = viewModel()) {
         },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            if (selected.isNotEmpty() || toSend.isNotEmpty()) {
+            if (selected.isNotEmpty() || toSend.isNotEmpty() || toSync > 0) {
                 Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
                     Row(
                         Modifier
@@ -117,6 +125,11 @@ fun KoboScreen(onBack: () -> Unit, vm: KoboViewModel = viewModel()) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (adding) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                        if (toSync > 0) {
+                            Button(onClick = vm::sync, enabled = !adding) {
+                                Text(if (toSync == 1) "Sync 1 book" else "Sync $toSync books")
+                            }
+                        }
                         if (selected.isNotEmpty()) {
                             Button(onClick = vm::addSelected, enabled = !adding) {
                                 val n = selected.size
@@ -169,6 +182,7 @@ fun KoboScreen(onBack: () -> Unit, vm: KoboViewModel = viewModel()) {
                 is KoboViewModel.Status.Ready -> Books(
                     rows, selected, vm::toggle, onMerge = vm::merge, busy = adding,
                     yours = yours, toSend = toSend, onToggleSend = vm::toggleSend, onSendAgain = vm::sendAgain,
+                    differences = differences, choices = choices, onChoose = vm::choose, writeToKobo = writeToKobo,
                 )
             }
         }
@@ -194,6 +208,10 @@ private fun Books(
     toSend: Set<Long>,
     onToggleSend: (Long) -> Unit,
     onSendAgain: (Book) -> Unit,
+    differences: List<KoboViewModel.Difference>,
+    choices: Map<Long, KoboViewModel.Direction>,
+    onChoose: (Long, KoboViewModel.Direction) -> Unit,
+    writeToKobo: Boolean,
 ) {
     var filter by rememberSaveable { mutableStateOf("") }
     // Every word typed, in the title or the author, in any order ("dick sheep").
@@ -227,6 +245,14 @@ private fun Books(
     LazyColumn(Modifier.fillMaxSize()) {
         if (shown.isEmpty() && sendable.isEmpty() && waiting.isEmpty()) {
             item { Heading("No book matches") }
+        }
+        val differing = differences.filter { matches(it.book) }
+        if (differing.isNotEmpty()) {
+            item { Heading("At different places") }
+            items(differing, key = { "d:" + it.book.id }) { d ->
+                DifferenceRow(d, choices[d.book.id] ?: d.suggested, { onChoose(d.book.id, it) }, writeToKobo)
+            }
+            item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
         }
         if (waiting.isNotEmpty()) {
             item { Heading("Sent: the Kobo adds them when you unplug it") }
@@ -367,4 +393,55 @@ private fun YoursRow(book: Book, checked: Boolean, onToggle: (() -> Unit)?, onSe
             }
         }
     }
+}
+
+/** A linked book at different places on each side: both places, and which way to sync it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DifferenceRow(
+    d: KoboViewModel.Difference,
+    direction: KoboViewModel.Direction,
+    onChoose: (KoboViewModel.Direction) -> Unit,
+    writeToKobo: Boolean,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(d.book.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Place("Kobo", d.koboSpot?.let { "${it.chapter} · “${it.words}”" } ?: "not opened", d.koboAt, "${d.kobo.percentRead}%")
+        Place("yolibro", d.yolibroSpot?.let { "${it.chapter} · “${it.words}”" } ?: "the beginning", d.yolibroAt, "${(d.book.progress * 100).toInt()}%")
+        val options = buildList {
+            if (d.koboPlace != null) add(KoboViewModel.Direction.TO_YOLIBRO to "Kobo → yolibro")
+            if (writeToKobo) add(KoboViewModel.Direction.TO_KOBO to "yolibro → Kobo")
+            add(KoboViewModel.Direction.LEAVE to "Leave")
+        }
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            options.forEachIndexed { i, (value, label) ->
+                SegmentedButton(
+                    selected = value == direction,
+                    onClick = { onChoose(value) },
+                    shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                    icon = {},
+                    label = { Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Place(side: String, where: String, at: Long?, percent: String) {
+    val whenRead = at?.let {
+        DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+    }
+    Text(
+        "$side: $where",
+        style = MaterialTheme.typography.bodySmall,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+    Text(
+        listOfNotNull(percent, whenRead).joinToString(" · "),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
