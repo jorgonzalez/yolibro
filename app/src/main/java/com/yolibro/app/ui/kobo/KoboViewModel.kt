@@ -102,6 +102,23 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
     /** Whether yolibro may write places into the Kobo's database (Options). */
     val writeToKobo: StateFlow<Boolean> = app.settings.koboWrite
 
+    /**
+     * Books linked to a path the Kobo doesn't list exactly (a sent book whose name the
+     * Kobo stores differently) are linked again to the Kobo's own path for it.
+     */
+    private suspend fun relink(koboBooks: List<KoboBook>) = withContext(Dispatchers.IO) {
+        val dao = app.database.books()
+        val books = dao.allNow()
+        val taken = books.mapNotNull { it.koboPath }.toSet()
+        val paths = koboBooks.map { it.path }.toSet()
+        for (book in books) {
+            val sent = book.koboPath ?: continue
+            if (sent in paths) continue
+            val k = KoboPaths.arrived(sent, book.title, koboBooks) ?: continue
+            if (k.path !in taken) dao.linkKobo(book.id, k.path)
+        }
+    }
+
     /** Compares the places of the linked books (after reading the Kobo, and after syncing). */
     private suspend fun compare(koboBooks: List<KoboBook>) {
         val skip = !app.settings.readNoteRefs.value
@@ -295,6 +312,7 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
                     else -> kobo.books()?.let { Status.Ready(it) } ?: Status.Unreadable
                 }
             }
+            if (status is Status.Ready) relink(status.books)
             _status.value = status
             if (status is Status.Ready) compare(status.books) else _differences.value = emptyList()
         }
