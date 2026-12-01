@@ -4,7 +4,7 @@ Versions are `major.minor.patch`, set in `app/build.gradle.kts` (`appVersionName
 The build number (Android `versionCode`) is the number of git commits, and every
 build records its commit id; both show under About in Options.
 
-## Unreleased
+## 0.4.0 - 2026-12-01
 
 - Book progress at the bottom: a second, thin bar at the very bottom of the reader
   shows how far you are in the whole book (and, while listening, the time left; drag
