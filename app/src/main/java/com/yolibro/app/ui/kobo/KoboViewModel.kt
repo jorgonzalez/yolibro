@@ -95,10 +95,17 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun sendSelected() {
         val ids = _toSend.value
-        if (ids.isEmpty() || _adding.value) return
+        if (ids.isEmpty()) return
+        send(yours.value.toSend.filter { it.id in ids })
+    }
+
+    /** Sends [book] again, over its file on the Kobo (the last send didn't reach it). */
+    fun sendAgain(book: Book) = send(listOf(book))
+
+    private fun send(books: List<Book>) {
+        if (books.isEmpty() || _adding.value) return
         _adding.value = true
         viewModelScope.launch {
-            val books = yours.value.toSend.filter { it.id in ids }
             var sent = 0
             val failed = ArrayList<String>()
             for (book in books) {
@@ -107,8 +114,10 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
                     val kepub = File(app.cacheDir, "kepub/${book.id}${KoboDevice.KEPUB}")
                     kepub.parentFile?.mkdirs()
                     try {
+                        // A book sent before is a kepub already: converting leaves it as it is.
                         Kepub.convert(app.bookFiles.bookFile(book), kepub)
-                        val path = kobo.send(kepub, KoboDevice.fileName(book.title, book.authors)) ?: return@withContext false
+                        val path = kobo.send(kepub, KoboDevice.fileName(book.title, book.authors), replacing = book.koboPath)
+                            ?: return@withContext false
                         app.library.replaceFile(book, kepub.name, open = { kepub.inputStream() }, koboPath = path) !is Library.AddResult.Failed
                     } catch (e: Exception) {
                         false
@@ -122,9 +131,9 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
             _adding.value = false
             _message.value = listOfNotNull(
                 sent.takeIf { it > 0 }?.let {
-                    (if (it == 1) "Sent 1 book" else "Sent $it books") + ". Unplug the Kobo so it adds them"
+                    (if (it == 1) "Sent 1 book" else "Sent $it books") + ". Unplug the Kobo: it adds them then"
                 },
-                failed.takeIf { it.isNotEmpty() }?.let { "couldn't send " + it.joinToString(", ") { t -> "“$t”" } },
+                failed.takeIf { it.isNotEmpty() }?.let { "couldn't send " + it.joinToString(", ") { t -> "“$t”" } + " (is the Kobo still connected?)" },
             ).joinToString("; ").replaceFirstChar { it.uppercase() }
         }
     }

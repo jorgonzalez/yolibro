@@ -168,7 +168,7 @@ fun KoboScreen(onBack: () -> Unit, vm: KoboViewModel = viewModel()) {
                 }
                 is KoboViewModel.Status.Ready -> Books(
                     rows, selected, vm::toggle, onMerge = vm::merge, busy = adding,
-                    yours = yours, toSend = toSend, onToggleSend = vm::toggleSend,
+                    yours = yours, toSend = toSend, onToggleSend = vm::toggleSend, onSendAgain = vm::sendAgain,
                 )
             }
         }
@@ -193,6 +193,7 @@ private fun Books(
     yours: KoboViewModel.Yours,
     toSend: Set<Long>,
     onToggleSend: (Long) -> Unit,
+    onSendAgain: (Book) -> Unit,
 ) {
     var filter by rememberSaveable { mutableStateOf("") }
     // Every word typed, in the title or the author, in any order ("dick sheep").
@@ -229,7 +230,9 @@ private fun Books(
         }
         if (waiting.isNotEmpty()) {
             item { Heading("Sent: the Kobo adds them when you unplug it") }
-            items(waiting, key = { "w:" + it.id }) { book -> YoursRow(book, checked = false, onToggle = null) }
+            items(waiting, key = { "w:" + it.id }) { book ->
+                YoursRow(book, checked = false, onToggle = null, onSendAgain = { onSendAgain(book) }.takeIf { !busy })
+            }
             item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
         }
         if (linked.isNotEmpty()) {
@@ -324,7 +327,7 @@ private fun BookRow(row: KoboViewModel.Row, checked: Boolean, onToggle: (() -> U
 
 /** One of yolibro's books: to tick for sending to the Kobo ([onToggle]), or already sent (null). */
 @Composable
-private fun YoursRow(book: Book, checked: Boolean, onToggle: (() -> Unit)?) {
+private fun YoursRow(book: Book, checked: Boolean, onToggle: (() -> Unit)?, onSendAgain: (() -> Unit)? = null) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -353,6 +356,14 @@ private fun YoursRow(book: Book, checked: Boolean, onToggle: (() -> Unit)?) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+            if (onSendAgain != null) {
+                Text(
+                    "Not on the Kobo after unplugging it?",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = onSendAgain, contentPadding = PaddingValues(0.dp)) { Text("Send again") }
             }
         }
     }
