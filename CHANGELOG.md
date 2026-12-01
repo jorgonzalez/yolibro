@@ -16,6 +16,14 @@ build records its commit id; both show under About in Options.
 - Search inside a book finds the words together and in order first ("En Sevilla"
   finds that phrase, not every paragraph with "en" and "Sevilla"), from the start of
   a word; only if there's no such place does it look for all the words anywhere.
+- Kobo: plug your Kobo into the phone (USB cable, then Connect on the Kobo) and open
+  Kobo from the library. After allowing yolibro to use the Kobo once, it lists the
+  books on the Kobo, with a search, and adds the ones you tick: the Kobo's very same
+  files, linked to them. A book you add starts at your page on the Kobo. If another copy of it is
+  already in yolibro, that one takes the Kobo's file instead of a second copy being
+  added, and keeps whichever place was read more recently. A second copy added before
+  this can be merged into the earlier one from the same screen. A bar in the library
+  says when the Kobo is connected. Nothing is installed or changed on the Kobo.
 
 ## 0.3.1 - 2026-11-30
 

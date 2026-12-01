@@ -4,6 +4,8 @@ import android.app.Application
 import com.yolibro.app.data.AppDatabase
 import com.yolibro.app.data.BookFiles
 import com.yolibro.app.data.Library
+import com.yolibro.app.kobo.KoboDevice
+import com.yolibro.app.kobo.KoboVolumes
 import com.yolibro.app.settings.AppSettings
 import com.yolibro.app.tts.ArticleSpeaker
 import com.yolibro.app.tts.BookPlayer
@@ -25,6 +27,12 @@ class YoLibroApp : Application() {
 
     /** Choices from the Options screen. */
     val settings: AppSettings by lazy { AppSettings(this) }
+
+    /** The user's Kobo, through the folder they allowed (when plugged in). */
+    val kobo: KoboDevice by lazy { KoboDevice(this) { settings.koboFolder.value?.let(android.net.Uri::parse) } }
+
+    /** Whether the Kobo is plugged in right now. */
+    val koboVolumes: KoboVolumes by lazy { KoboVolumes(this, kobo, appScope) }
 
     /** One reader for the whole app, so listening survives moving between screens. */
     val speaker: ArticleSpeaker by lazy {
