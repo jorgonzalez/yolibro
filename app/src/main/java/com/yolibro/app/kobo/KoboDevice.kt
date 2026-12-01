@@ -54,6 +54,49 @@ class KoboDevice(context: Context, private val tree: () -> Uri?) {
         }
     }
 
+    /**
+     * Copies [file] onto the Kobo, into its `yolibro` folder (made if needed), as [name]
+     * (another name if that one is taken). Returns its path from the Kobo's top folder, or
+     * null if it couldn't be written. The Kobo adds it to its library when unplugged.
+     */
+    fun send(file: File, name: String): String? {
+        val tree = tree() ?: return null
+        return try {
+            val root = DocumentsContract.getTreeDocumentId(tree)
+            val folder = documentUri(tree, FOLDER).takeIf { exists(it) }
+                ?: DocumentsContract.createDocument(
+                    resolver,
+                    DocumentsContract.buildDocumentUriUsingTree(tree, root),
+                    DocumentsContract.Document.MIME_TYPE_DIR,
+                    FOLDER,
+                )
+                ?: return null
+            val free = generateSequence(1) { it + 1 }
+                .map { n -> if (n == 1) name else name.replace(KEPUB, " ($n)$KEPUB") }
+                .first { !exists(documentUri(tree, "$FOLDER/$it")) }
+            val doc = DocumentsContract.createDocument(resolver, folder, "application/epub+zip", free) ?: return null
+            resolver.openOutputStream(doc, "w")?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: return null
+            "$FOLDER/" + (displayName(doc) ?: free)
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't send ${file.name} to the Kobo", e)
+            null
+        }
+    }
+
+    private fun exists(uri: Uri): Boolean = try {
+        resolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { it.moveToFirst() } == true
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun displayName(uri: Uri): String? = try {
+        resolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+    } catch (e: Exception) {
+        null
+    }
+
     /** The books copied onto the Kobo that yolibro can open, most recently read first; null if it can't be read. */
     fun books(): List<KoboBook>? {
         val copy = File(appContext.cacheDir, "kobo/KoboReader.sqlite")
@@ -115,7 +158,17 @@ class KoboDevice(context: Context, private val tree: () -> Uri?) {
     private fun Cursor.double(column: String): Double? =
         getColumnIndex(column).takeIf { it >= 0 && !isNull(it) }?.let { getDouble(it) }
 
-    private companion object {
-        const val TAG = "KoboDevice"
+    companion object {
+        private const val TAG = "KoboDevice"
+        /** Where books sent from yolibro go on the Kobo. */
+        const val FOLDER = "yolibro"
+        const val KEPUB = ".kepub.epub"
+
+        /** A file name for a book on the Kobo: "Author - Title.kepub.epub", without characters drives refuse. */
+        fun fileName(title: String, authors: String): String {
+            val base = listOf(authors.trim(), title.trim()).filter { it.isNotEmpty() }.joinToString(" - ")
+            val clean = base.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").replace(Regex("\\s+"), " ").trim('.', ' ').take(100)
+            return (clean.ifEmpty { "Book" }) + KEPUB
+        }
     }
 }

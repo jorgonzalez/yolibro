@@ -38,6 +38,16 @@ class KoboBookTest {
     }
 
     @Test
+    fun fileNamesOnTheKobo() {
+        assertEquals("Clara Ventura - The Keeper.kepub.epub", KoboDevice.fileName("The Keeper", "Clara Ventura"))
+        assertEquals("Ventura, Clara - Who_ Why_.kepub.epub", KoboDevice.fileName("Who? Why?", "Ventura, Clara"))
+        assertEquals("A_B - C_D.kepub.epub", KoboDevice.fileName("C/D", "A:B"))
+        assertEquals("Untitled.kepub.epub", KoboDevice.fileName("Untitled", ""))
+        assertEquals("Book.kepub.epub", KoboDevice.fileName("...", ""))
+        assertEquals(100 + ".kepub.epub".length, KoboDevice.fileName("x".repeat(300), "").length)
+    }
+
+    @Test
     fun placesAsKoboWritesThem() {
         assertEquals(
             KoboPlace("content/book_split_1.html", "kobo.368.1"),

@@ -24,6 +24,12 @@ build records its commit id; both show under About in Options.
   added, and keeps whichever place was read more recently. A second copy added before
   this can be merged into the earlier one from the same screen. A bar in the library
   says when the Kobo is connected. Nothing is installed or changed on the Kobo.
+- Send books to the Kobo: on the Kobo screen, tick books under "In yolibro, not on your
+  Kobo" and send them. yolibro turns each into a kepub (Kobo's own kind of EPUB, as
+  Calibre sends them: the same text, with markers Kobo uses to remember the exact
+  place), copies it into a "yolibro" folder on the Kobo and uses that same file itself,
+  keeping your place. The Kobo adds them when you unplug it. Calibre doesn't know about
+  books sent this way.
 
 ## 0.3.1 - 2026-11-30
 

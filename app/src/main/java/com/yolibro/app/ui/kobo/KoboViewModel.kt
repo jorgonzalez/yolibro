@@ -8,7 +8,9 @@ import androidx.lifecycle.viewModelScope
 import com.yolibro.app.YoLibroApp
 import com.yolibro.app.data.Book
 import com.yolibro.app.data.Library
+import com.yolibro.app.kobo.Kepub
 import com.yolibro.app.kobo.KoboBook
+import com.yolibro.app.kobo.KoboDevice
 import com.yolibro.app.kobo.KoboPaths
 import com.yolibro.app.kobo.KoboPlaces
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /** The Kobo screen: reaching the Kobo, its books, and adding the chosen ones to yolibro. */
 class KoboViewModel(application: Application) : AndroidViewModel(application) {
@@ -66,6 +69,65 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** yolibro's books for the Kobo screen: not on the Kobo yet ([toSend]), or sent and not yet added by it ([waiting]). */
+    data class Yours(val toSend: List<Book>, val waiting: List<Book>)
+
+    val yours: StateFlow<Yours> = combine(_status, app.library.books) { s, books ->
+        if (s !is Status.Ready) return@combine Yours(emptyList(), emptyList())
+        val onKobo = s.books.map { it.path }.toSet()
+        Yours(
+            toSend = books.filter { b -> b.koboPath == null && s.books.none { KoboPaths.sameTitle(it.title, b.title) } }
+                .sortedBy { it.title.lowercase() },
+            waiting = books.filter { it.koboPath != null && it.koboPath !in onKobo },
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Yours(emptyList(), emptyList()))
+
+    private val _toSend = MutableStateFlow<Set<Long>>(emptySet())
+    val toSend: StateFlow<Set<Long>> = _toSend.asStateFlow()
+
+    fun toggleSend(id: Long) = _toSend.update { if (id in it) it - id else it + id }
+
+    /**
+     * Sends the chosen books to the Kobo as kepubs (so the Kobo records places exactly),
+     * and makes yolibro's copy that same kepub, linked: both sides then hold the very
+     * same file. Place and bookmark stay (a kepub has the same chapters and paragraphs).
+     */
+    fun sendSelected() {
+        val ids = _toSend.value
+        if (ids.isEmpty() || _adding.value) return
+        _adding.value = true
+        viewModelScope.launch {
+            val books = yours.value.toSend.filter { it.id in ids }
+            var sent = 0
+            val failed = ArrayList<String>()
+            for (book in books) {
+                stopReading(book.id)
+                val ok = withContext(Dispatchers.IO) {
+                    val kepub = File(app.cacheDir, "kepub/${book.id}${KoboDevice.KEPUB}")
+                    kepub.parentFile?.mkdirs()
+                    try {
+                        Kepub.convert(app.bookFiles.bookFile(book), kepub)
+                        val path = kobo.send(kepub, KoboDevice.fileName(book.title, book.authors)) ?: return@withContext false
+                        app.library.replaceFile(book, kepub.name, open = { kepub.inputStream() }, koboPath = path) !is Library.AddResult.Failed
+                    } catch (e: Exception) {
+                        false
+                    } finally {
+                        kepub.delete()
+                    }
+                }
+                if (ok) sent++ else failed += book.title
+            }
+            _toSend.value = emptySet()
+            _adding.value = false
+            _message.value = listOfNotNull(
+                sent.takeIf { it > 0 }?.let {
+                    (if (it == 1) "Sent 1 book" else "Sent $it books") + ". Unplug the Kobo so it adds them"
+                },
+                failed.takeIf { it.isNotEmpty() }?.let { "couldn't send " + it.joinToString(", ") { t -> "“$t”" } },
+            ).joinToString("; ").replaceFirstChar { it.uppercase() }
+        }
+    }
 
     private val _selected = MutableStateFlow<Set<String>>(emptySet())
     val selected: StateFlow<Set<String>> = _selected.asStateFlow()

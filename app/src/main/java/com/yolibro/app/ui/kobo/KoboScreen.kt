@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.yolibro.app.data.Book
 import com.yolibro.app.text.SearchText
 
 /**
@@ -68,6 +70,8 @@ fun KoboScreen(onBack: () -> Unit, vm: KoboViewModel = viewModel()) {
     val adding by vm.adding.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val plugged by vm.plugged.collectAsStateWithLifecycle()
+    val yours by vm.yours.collectAsStateWithLifecycle()
+    val toSend by vm.toSend.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) {
         message?.let {
@@ -102,21 +106,27 @@ fun KoboScreen(onBack: () -> Unit, vm: KoboViewModel = viewModel()) {
         },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            if (selected.isNotEmpty()) {
+            if (selected.isNotEmpty() || toSend.isNotEmpty()) {
                 Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
                             .padding(16.dp),
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Button(onClick = vm::addSelected, enabled = !adding) {
-                            if (adding) {
-                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            } else {
+                        if (adding) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                        if (selected.isNotEmpty()) {
+                            Button(onClick = vm::addSelected, enabled = !adding) {
                                 val n = selected.size
-                                Text(if (n == 1) "Add 1 book to yolibro" else "Add $n books to yolibro")
+                                Text(if (n == 1) "Add 1 to yolibro" else "Add $n to yolibro")
+                            }
+                        }
+                        if (toSend.isNotEmpty()) {
+                            Button(onClick = vm::sendSelected, enabled = !adding) {
+                                val n = toSend.size
+                                Text(if (n == 1) "Send 1 to the Kobo" else "Send $n to the Kobo")
                             }
                         }
                     }
@@ -156,7 +166,10 @@ fun KoboScreen(onBack: () -> Unit, vm: KoboViewModel = viewModel()) {
                 KoboViewModel.Status.Reading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                is KoboViewModel.Status.Ready -> Books(rows, selected, vm::toggle, onMerge = vm::merge, busy = adding)
+                is KoboViewModel.Status.Ready -> Books(
+                    rows, selected, vm::toggle, onMerge = vm::merge, busy = adding,
+                    yours = yours, toSend = toSend, onToggleSend = vm::toggleSend,
+                )
             }
         }
     }
@@ -177,6 +190,9 @@ private fun Books(
     onToggle: (String) -> Unit,
     onMerge: (KoboViewModel.Row) -> Unit,
     busy: Boolean,
+    yours: KoboViewModel.Yours,
+    toSend: Set<Long>,
+    onToggleSend: (Long) -> Unit,
 ) {
     var filter by rememberSaveable { mutableStateOf("") }
     // Every word typed, in the title or the author, in any order ("dick sheep").
@@ -186,6 +202,9 @@ private fun Books(
         words.all { it in text }
     }
     val wanted = words.joinToString(" ")
+    fun matches(b: Book) = words.isEmpty() || SearchText.normalize(b.title + " " + b.authors).let { t -> words.all { it in t } }
+    val sendable = yours.toSend.filter(::matches)
+    val waiting = yours.waiting.filter(::matches)
     val (linked, others) = shown.partition { it.linked != null }
     Column(Modifier.fillMaxSize()) {
     // Stays above the list while it scrolls.
@@ -205,8 +224,13 @@ private fun Books(
             .padding(horizontal = 16.dp, vertical = 8.dp),
     )
     LazyColumn(Modifier.fillMaxSize()) {
-        if (shown.isEmpty()) {
-            item { Heading("No book on the Kobo matches") }
+        if (shown.isEmpty() && sendable.isEmpty() && waiting.isEmpty()) {
+            item { Heading("No book matches") }
+        }
+        if (waiting.isNotEmpty()) {
+            item { Heading("Sent: the Kobo adds them when you unplug it") }
+            items(waiting, key = { "w:" + it.id }) { book -> YoursRow(book, checked = false, onToggle = null) }
+            item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
         }
         if (linked.isNotEmpty()) {
             item { Heading("In yolibro, linked") }
@@ -220,6 +244,13 @@ private fun Books(
         }
         items(others, key = { "k:" + it.kobo.path }) { row ->
             BookRow(row, checked = row.kobo.path in selected, onToggle = { onToggle(row.kobo.path) })
+        }
+        if (sendable.isNotEmpty()) {
+            item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
+            item { Heading("In yolibro, not on your Kobo") }
+            items(sendable, key = { "y:" + it.id }) { book ->
+                YoursRow(book, checked = book.id in toSend, onToggle = { onToggleSend(book.id) })
+            }
         }
     }
     }
@@ -286,6 +317,42 @@ private fun BookRow(row: KoboViewModel.Row, checked: Boolean, onToggle: (() -> U
                 TextButton(onClick = onMerge, contentPadding = PaddingValues(0.dp)) {
                     Text("Merge with the earlier copy")
                 }
+            }
+        }
+    }
+}
+
+/** One of yolibro's books: to tick for sending to the Kobo ([onToggle]), or already sent (null). */
+@Composable
+private fun YoursRow(book: Book, checked: Boolean, onToggle: (() -> Unit)?) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(
+                if (onToggle != null) {
+                    Modifier.toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onToggle != null) {
+            Checkbox(checked = checked, onCheckedChange = null)
+        } else {
+            Icon(Icons.Default.Schedule, contentDescription = "Waiting for the Kobo", tint = MaterialTheme.colorScheme.primary)
+        }
+        Column(Modifier.padding(start = 16.dp).weight(1f)) {
+            Text(book.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (book.authors.isNotBlank()) {
+                Text(
+                    book.authors,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

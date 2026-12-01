@@ -66,8 +66,10 @@ This is in version 0.3.1:
 - Kobo: with the Kobo plugged into the phone (USB, Connect on the Kobo), see the books
   on it and add the ones you choose, as the Kobo's very same files, linked to them, at
   your page on the Kobo (a copy already in yolibro takes the Kobo's file instead of
-  being duplicated). Nothing is installed or changed on the Kobo. Comparing and syncing
-  places on every connect comes next.
+  being duplicated). And send books from yolibro to the Kobo, converted to kepub (as
+  Calibre does) so the Kobo keeps exact places; they go into a "yolibro" folder there.
+  Nothing is installed on the Kobo. Comparing and syncing places on every connect
+  comes next.
 - One bookmark per book: fold the page's top-right corner; Go to bookmark in Contents.
 - Note markers ("text[1]") are skipped when reading aloud, unless turned on in Options.
 - Progress bar (chapter or book) in the reader and on the lock screen, with the time
