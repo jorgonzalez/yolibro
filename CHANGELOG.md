@@ -17,6 +17,12 @@ build records its commit id; both show under About in Options.
   finds that phrase, not every paragraph with "en" and "Sevilla"), from the start of
   a word; only if there's no such place does it look for all the words anywhere.
 
+- Kobo: plug your Kobo into the phone (USB cable, then Connect on the Kobo) and open
+  Kobo from the library. After allowing yolibro to use the Kobo's main folder once, it
+  lists the books on the Kobo (how far you are there, and whether another copy is
+  already in yolibro), and adds the ones you tick: the Kobo's very same files, linked to
+  them. Nothing is installed or changed on the Kobo.
+
 ## 0.3.1 - 2026-11-30
 
 - Fixed: the first word of a paragraph was sometimes cut off when reading aloud. The

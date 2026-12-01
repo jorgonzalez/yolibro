@@ -34,4 +34,6 @@ data class Book(
     /** The one bookmark: chapter and the paragraph at the top of the bookmarked page; null when none. */
     val bookmarkChapter: Int? = null,
     val bookmarkParagraph: Int? = null,
+    /** The same file on the user's Kobo, from its top folder, when linked to it; null otherwise. */
+    val koboPath: String? = null,
 )

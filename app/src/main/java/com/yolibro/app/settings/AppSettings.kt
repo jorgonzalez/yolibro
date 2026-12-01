@@ -72,6 +72,16 @@ class AppSettings(context: Context) {
         prefs.edit().putBoolean(KEY_BOOK_BAR, on).apply()
     }
 
+    private val _koboFolder = MutableStateFlow(prefs.getString(KEY_KOBO_FOLDER, null))
+
+    /** The Kobo's top folder as allowed by the user (a document tree URI), or null before that. */
+    val koboFolder: StateFlow<String?> = _koboFolder.asStateFlow()
+
+    fun setKoboFolder(uri: String?) {
+        _koboFolder.value = uri
+        prefs.edit().putString(KEY_KOBO_FOLDER, uri).apply()
+    }
+
     private val _readNoteRefs = MutableStateFlow(prefs.getBoolean(KEY_READ_NOTE_REFS, false))
 
     /** Whether note markers ("text[1]") are read aloud; off by default, they stay on screen either way. */
@@ -156,6 +166,7 @@ class AppSettings(context: Context) {
         const val KEY_PROGRESS_SCOPE = "progress_scope"
         const val KEY_READ_NOTE_REFS = "read_note_refs"
         const val KEY_BOOK_BAR = "book_bar"
+        const val KEY_KOBO_FOLDER = "kobo_folder"
         const val KEY_LIBRARY_SORT = "library_sort"
         const val KEY_READER_THEME = "reader_theme"
         const val KEY_READER_FONT = "reader_font"

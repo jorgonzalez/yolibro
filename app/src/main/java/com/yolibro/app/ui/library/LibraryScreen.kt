@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.TabletAndroid
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -89,6 +90,7 @@ fun LibraryScreen(
     onOpenBook: (Book) -> Unit,
     onOpenBookId: (Long) -> Unit = {},
     onOpenOptions: () -> Unit,
+    onOpenKobo: () -> Unit = {},
     /** Books opened with or shared to yolibro: added here, the single one then opened. */
     incoming: List<Uri> = emptyList(),
     onIncomingTaken: () -> Unit = {},
@@ -192,6 +194,9 @@ fun LibraryScreen(
                         }
                     }
                     if (!searching) {
+                        IconButton(onClick = onOpenKobo) {
+                            Icon(Icons.Default.TabletAndroid, contentDescription = "Kobo")
+                        }
                         IconButton(onClick = onOpenOptions) {
                             Icon(Icons.Default.Settings, contentDescription = "Options")
                         }

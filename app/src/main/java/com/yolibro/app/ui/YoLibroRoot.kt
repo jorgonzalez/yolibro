@@ -23,6 +23,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.yolibro.app.YoLibroApp
 import com.yolibro.app.tts.TtsLanguages
+import com.yolibro.app.ui.kobo.KoboScreen
 import com.yolibro.app.ui.library.LibraryScreen
 import com.yolibro.app.ui.options.OptionsScreen
 import com.yolibro.app.ui.reader.BookReaderScreen
@@ -30,6 +31,7 @@ import com.yolibro.app.ui.reader.BookReaderViewModel
 
 private const val ROUTE_LIBRARY = "library"
 private const val ROUTE_OPTIONS = "options"
+private const val ROUTE_KOBO = "kobo"
 private const val ROUTE_READER = "book/{${BookReaderViewModel.ARG_BOOK_ID}}"
 
 private fun readerRoute(bookId: Long) = "book/$bookId"
@@ -59,6 +61,7 @@ fun YoLibroRoot(incoming: StateFlow<List<Uri>>, onIncomingTaken: () -> Unit) {
                         onOpenBook = { navController.navigate(readerRoute(it.id)) },
                         onOpenBookId = { navController.navigate(readerRoute(it)) },
                         onOpenOptions = { navController.navigate(ROUTE_OPTIONS) },
+                        onOpenKobo = { navController.navigate(ROUTE_KOBO) },
                         incoming = newBooks,
                         onIncomingTaken = onIncomingTaken,
                     )
@@ -92,6 +95,10 @@ fun YoLibroRoot(incoming: StateFlow<List<Uri>>, onIncomingTaken: () -> Unit) {
             arguments = listOf(navArgument(BookReaderViewModel.ARG_BOOK_ID) { type = NavType.LongType }),
         ) {
             BookReaderScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(ROUTE_KOBO) {
+            KoboScreen(onBack = { navController.popBackStack() })
         }
 
         composable(ROUTE_OPTIONS) {

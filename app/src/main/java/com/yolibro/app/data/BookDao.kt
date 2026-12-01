@@ -30,6 +30,10 @@ interface BookDao {
     @Query("UPDATE books SET bookmarkChapter = :chapter, bookmarkParagraph = :paragraph WHERE id = :id")
     suspend fun setBookmark(id: Long, chapter: Int?, paragraph: Int?)
 
+    /** Links the book to its file on the Kobo ([path] from the Kobo's top folder), or unlinks it (null). */
+    @Query("UPDATE books SET koboPath = :path WHERE id = :id")
+    suspend fun linkKobo(id: Long, path: String?)
+
     @Insert
     suspend fun insert(book: Book): Long
 

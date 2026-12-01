@@ -17,8 +17,17 @@ class Library(private val dao: BookDao, private val files: BookFiles) {
         data class Failed(val name: String, val message: String) : AddResult
     }
 
-    /** Adds one book from [open] (called once); [name] is the file's name, for messages. */
-    suspend fun add(name: String?, open: () -> InputStream?, now: Long = System.currentTimeMillis()): AddResult =
+    /**
+     * Adds one book from [open] (called once); [name] is the file's name, for messages.
+     * [koboPath]: it comes from the Kobo, and stays linked to that file (also when it was
+     * already in the library).
+     */
+    suspend fun add(
+        name: String?,
+        open: () -> InputStream?,
+        now: Long = System.currentTimeMillis(),
+        koboPath: String? = null,
+    ): AddResult =
         withContext(Dispatchers.IO) {
             val label = name ?: "File"
             val copied = try {
@@ -33,7 +42,8 @@ class Library(private val dao: BookDao, private val files: BookFiles) {
             }
             dao.bySha256(copied.sha256)?.let { existing ->
                 files.remove(copied.fileName, copied.coverFileName)
-                return@withContext AddResult.AlreadyThere(existing)
+                if (koboPath != null && existing.koboPath != koboPath) dao.linkKobo(existing.id, koboPath)
+                return@withContext AddResult.AlreadyThere(existing.copy(koboPath = koboPath ?: existing.koboPath))
             }
             val book = Book(
                 title = copied.title,
@@ -44,6 +54,7 @@ class Library(private val dao: BookDao, private val files: BookFiles) {
                 sha256 = copied.sha256,
                 chapterCount = copied.chapterCount,
                 addedAt = now,
+                koboPath = koboPath,
             )
             AddResult.Added(book.copy(id = dao.insert(book)))
         }
