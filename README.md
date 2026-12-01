@@ -33,7 +33,7 @@ SHA-256 of yolibro-0.3.1.apk: `7e0243cf31adcab96790b54a625bce8093c0ab8e8870fb345
 
 ## Current state
 
-This is in version 0.3.1:
+This is in version 0.4.0:
 
 - Options: book text size, page (dark, sepia, light), font (sans, serif) and line spacing,
   with a live preview; the read-aloud languages
