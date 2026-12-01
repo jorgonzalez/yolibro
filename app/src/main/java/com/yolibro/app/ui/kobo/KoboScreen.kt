@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -154,7 +156,7 @@ fun KoboScreen(onBack: () -> Unit, vm: KoboViewModel = viewModel()) {
                 KoboViewModel.Status.Reading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                is KoboViewModel.Status.Ready -> Books(rows, selected, vm::toggle)
+                is KoboViewModel.Status.Ready -> Books(rows, selected, vm::toggle, onMerge = vm::merge, busy = adding)
             }
         }
     }
@@ -169,7 +171,13 @@ private fun Explain(text: String, button: String, onClick: () -> Unit, outlined:
 }
 
 @Composable
-private fun Books(rows: List<KoboViewModel.Row>, selected: Set<String>, onToggle: (String) -> Unit) {
+private fun Books(
+    rows: List<KoboViewModel.Row>,
+    selected: Set<String>,
+    onToggle: (String) -> Unit,
+    onMerge: (KoboViewModel.Row) -> Unit,
+    busy: Boolean,
+) {
     var filter by rememberSaveable { mutableStateOf("") }
     // Every word typed, in the title or the author, in any order ("dick sheep").
     val words = SearchText.normalize(filter).split(' ').filter { it.isNotBlank() }
@@ -203,7 +211,7 @@ private fun Books(rows: List<KoboViewModel.Row>, selected: Set<String>, onToggle
         if (linked.isNotEmpty()) {
             item { Heading("In yolibro, linked") }
             items(linked, key = { "l:" + it.kobo.path }) { row ->
-                BookRow(row, checked = false, onToggle = null)
+                BookRow(row, checked = false, onToggle = null, onMerge = { onMerge(row) }.takeIf { row.otherCopy != null && !busy })
             }
             item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
         }
@@ -228,7 +236,7 @@ private fun Heading(text: String) {
 }
 
 @Composable
-private fun BookRow(row: KoboViewModel.Row, checked: Boolean, onToggle: (() -> Unit)?) {
+private fun BookRow(row: KoboViewModel.Row, checked: Boolean, onToggle: (() -> Unit)?, onMerge: (() -> Unit)? = null) {
     val k = row.kobo
     Row(
         Modifier
@@ -266,11 +274,19 @@ private fun BookRow(row: KoboViewModel.Row, checked: Boolean, onToggle: (() -> U
                         k.lastRead == null -> "Not opened on the Kobo"
                         else -> "${k.percentRead}% on the Kobo"
                     },
-                    row.otherCopy?.let { "another copy is in yolibro" },
+                    row.otherCopy?.let {
+                        if (row.linked == null) "your copy in yolibro will use this file, at the place read last"
+                        else "an earlier copy is also in yolibro"
+                    },
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (onMerge != null) {
+                TextButton(onClick = onMerge, contentPadding = PaddingValues(0.dp)) {
+                    Text("Merge with the earlier copy")
+                }
+            }
         }
     }
 }

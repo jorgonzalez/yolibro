@@ -17,6 +17,34 @@ class LibraryTest {
     }
 
     @Test
+    fun chaptersFollowToAnotherCopyOfTheBook() {
+        val before = listOf("text/part1.xhtml" to null, "text/part2.xhtml" to null, "text/part3.xhtml" to "s2")
+        // The other copy has an extra title page first, and part3 split once more.
+        val after = listOf(
+            "titlepage.xhtml" to null,
+            "text/part1.xhtml" to null,
+            "text/part2.xhtml" to null,
+            "text/part3.xhtml" to null,
+            "text/part3.xhtml" to "s2",
+        )
+        assertEquals(1, Library.sameChapter(before, after, 0))
+        assertEquals(2, Library.sameChapter(before, after, 1))
+        assertEquals(4, Library.sameChapter(before, after, 2)) // same file and start
+        assertEquals(3, Library.sameChapter(listOf("text/part3.xhtml" to "gone"), after, 0)) // same file
+        assertEquals(1, Library.sameChapter(listOf("other.xhtml" to null, "x.xhtml" to null), after, 1)) // same position
+        assertEquals(4, Library.sameChapter(before, after, 9)) // past the end
+        assertEquals(0, Library.sameChapter(before, emptyList(), 2))
+    }
+
+    @Test
+    fun summarisesAReplacedCopy() {
+        assertEquals(
+            "“Dune” now uses the Kobo's copy; your place is kept",
+            Library.summary(listOf(Library.AddResult.Replaced(book("Dune")))),
+        )
+    }
+
+    @Test
     fun summarisesSeveralFiles() {
         val results = listOf(
             Library.AddResult.Added(book("A")),

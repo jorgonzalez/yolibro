@@ -83,6 +83,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 when (val r = results.single()) {
                     is Library.AddResult.Added -> _openBook.value = r.book.id
                     is Library.AddResult.AlreadyThere -> _openBook.value = r.book.id
+                    is Library.AddResult.Replaced -> _openBook.value = r.book.id
                     is Library.AddResult.Failed -> Unit
                 }
             }
