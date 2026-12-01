@@ -54,6 +54,81 @@ class KoboDevice(context: Context, private val tree: () -> Uri?) {
         }
     }
 
+    /**
+     * Copies [file] onto the Kobo, into its `yolibro` folder (made if needed), as [name]:
+     * over [replacing] (a path from the top folder, sent before) or an empty file left by a
+     * send that didn't finish, else under another name if that one is taken. Returns its
+     * path from the top folder once the whole file is really on the Kobo (written through
+     * to it, and its size checked), or null. The Kobo adds it to its library when unplugged.
+     */
+    fun send(file: File, name: String, replacing: String? = null): String? {
+        val tree = tree() ?: return null
+        return try {
+            val root = DocumentsContract.getTreeDocumentId(tree)
+            val folder = documentUri(tree, FOLDER).takeIf { exists(it) }
+                ?: DocumentsContract.createDocument(
+                    resolver,
+                    DocumentsContract.buildDocumentUriUsingTree(tree, root),
+                    DocumentsContract.Document.MIME_TYPE_DIR,
+                    FOLDER,
+                )
+                ?: return null
+            val again = replacing?.let { documentUri(tree, it) }?.takeIf { exists(it) }
+            val doc = again ?: run {
+                val names = generateSequence(1) { it + 1 }.map { n -> if (n == 1) name else name.replace(KEPUB, " ($n)$KEPUB") }
+                val reuse = names.take(20).map { documentUri(tree, "$FOLDER/$it") }.firstOrNull { exists(it) && size(it) == 0L }
+                reuse ?: DocumentsContract.createDocument(
+                    resolver,
+                    folder,
+                    "application/epub+zip",
+                    names.first { !exists(documentUri(tree, "$FOLDER/$it")) },
+                )
+            } ?: return null
+            // Written through to the Kobo before saying it's there: Android keeps what's
+            // written to a USB drive in memory for a while, and unplugging then left an
+            // empty file.
+            val pfd = resolver.openFileDescriptor(doc, "wt") ?: return null
+            pfd.use {
+                java.io.FileOutputStream(it.fileDescriptor).let { out ->
+                    file.inputStream().use { input -> input.copyTo(out) }
+                    out.flush()
+                    out.fd.sync()
+                }
+            }
+            if (size(doc) != file.length()) {
+                Log.w(TAG, "${file.name}: ${size(doc)} bytes on the Kobo, ${file.length()} sent")
+                return null
+            }
+            "$FOLDER/" + (displayName(doc) ?: name)
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't send ${file.name} to the Kobo", e)
+            null
+        }
+    }
+
+    /** The file's size as the Kobo's drive reports it; null if unknown. */
+    private fun size(uri: Uri): Long? = try {
+        resolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_SIZE), null, null, null)?.use {
+            if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun exists(uri: Uri): Boolean = try {
+        resolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { it.moveToFirst() } == true
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun displayName(uri: Uri): String? = try {
+        resolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+    } catch (e: Exception) {
+        null
+    }
+
     /** The books copied onto the Kobo that yolibro can open, most recently read first; null if it can't be read. */
     fun books(): List<KoboBook>? {
         val copy = File(appContext.cacheDir, "kobo/KoboReader.sqlite")
@@ -115,7 +190,17 @@ class KoboDevice(context: Context, private val tree: () -> Uri?) {
     private fun Cursor.double(column: String): Double? =
         getColumnIndex(column).takeIf { it >= 0 && !isNull(it) }?.let { getDouble(it) }
 
-    private companion object {
-        const val TAG = "KoboDevice"
+    companion object {
+        private const val TAG = "KoboDevice"
+        /** Where books sent from yolibro go on the Kobo. */
+        const val FOLDER = "yolibro"
+        const val KEPUB = ".kepub.epub"
+
+        /** A file name for a book on the Kobo: "Author - Title.kepub.epub", without characters drives refuse. */
+        fun fileName(title: String, authors: String): String {
+            val base = listOf(authors.trim(), title.trim()).filter { it.isNotEmpty() }.joinToString(" - ")
+            val clean = base.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").replace(Regex("\\s+"), " ").trim('.', ' ').take(100)
+            return (clean.ifEmpty { "Book" }) + KEPUB
+        }
     }
 }
