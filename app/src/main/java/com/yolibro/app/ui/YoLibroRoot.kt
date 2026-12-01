@@ -52,6 +52,12 @@ fun YoLibroRoot(incoming: StateFlow<List<Uri>>, onIncomingTaken: () -> Unit) {
 
     NavHost(navController = navController, startDestination = ROUTE_LIBRARY) {
         composable(ROUTE_LIBRARY) {
+            val koboPlugged by app.koboVolumes.plugged.collectAsStateWithLifecycle()
+            // Older Android doesn't say when drives come and go: look again on coming back.
+            LifecycleResumeEffect(Unit) {
+                app.koboVolumes.refresh()
+                onPauseOrDispose { }
+            }
             val speech by app.speaker.state.collectAsStateWithLifecycle()
             val rate by app.speaker.rate.collectAsStateWithLifecycle()
             Column(Modifier.fillMaxSize()) {
@@ -62,6 +68,7 @@ fun YoLibroRoot(incoming: StateFlow<List<Uri>>, onIncomingTaken: () -> Unit) {
                         onOpenBookId = { navController.navigate(readerRoute(it)) },
                         onOpenOptions = { navController.navigate(ROUTE_OPTIONS) },
                         onOpenKobo = { navController.navigate(ROUTE_KOBO) },
+                        koboConnected = koboPlugged,
                         incoming = newBooks,
                         onIncomingTaken = onIncomingTaken,
                     )

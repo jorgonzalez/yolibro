@@ -17,7 +17,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,6 +65,7 @@ fun KoboScreen(onBack: () -> Unit, vm: KoboViewModel = viewModel()) {
     val selected by vm.selected.collectAsStateWithLifecycle()
     val adding by vm.adding.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
+    val plugged by vm.plugged.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) {
         message?.let {
@@ -74,9 +77,15 @@ fun KoboScreen(onBack: () -> Unit, vm: KoboViewModel = viewModel()) {
         vm.refresh()
         onPauseOrDispose { }
     }
-    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+    // The folder picker: right at the Kobo when Android can (then it's only "Use this
+    // folder" and "Allow"), else the plain one.
+    val pickAtKobo = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        result.data?.data?.let(vm::choose)
+    }
+    val pickAnywhere = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         uri?.let(vm::choose)
     }
+    val pickFolder = { vm.pickerAtKobo()?.let { pickAtKobo.launch(it) } ?: pickAnywhere.launch(null) }
 
     Scaffold(
         topBar = {
@@ -116,19 +125,25 @@ fun KoboScreen(onBack: () -> Unit, vm: KoboViewModel = viewModel()) {
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (val s = status) {
                 KoboViewModel.Status.NoFolder -> Explain(
-                    "Plug your Kobo into the phone with a USB cable and tap Connect on the Kobo. " +
-                        "Then choose its main folder, KOBOeReader, and allow yolibro to use it. " +
-                        "This is needed only once.\n\n" +
-                        "yolibro then shows the books on your Kobo, and copies the ones you choose, " +
-                        "the very same files, so both keep them in step. Nothing is installed on the Kobo.",
-                    button = "Choose your Kobo",
-                    onClick = { pickFolder.launch(null) },
+                    if (plugged) {
+                        "Your Kobo is connected. yolibro needs your permission, once, to use it: " +
+                            "tap the button, then \"Use this folder\" and \"Allow\".\n\n" +
+                            "yolibro then shows the books on your Kobo and copies the ones you choose, " +
+                            "the very same files, so both keep them in step. Nothing is installed on the Kobo."
+                    } else {
+                        "Plug your Kobo into the phone with a USB cable and tap Connect on the Kobo.\n\n" +
+                            "yolibro then shows the books on your Kobo and copies the ones you choose, " +
+                            "the very same files, so both keep them in step. Nothing is installed on the Kobo."
+                    },
+                    button = "Allow yolibro to use the Kobo",
+                    onClick = pickFolder,
+                    outlined = !plugged,
                 )
                 KoboViewModel.Status.NotPlugged -> Explain(
                     "Plug your Kobo into the phone with a USB cable and tap Connect on the Kobo.",
-                    button = "Choose another folder",
-                    onClick = { pickFolder.launch(null) },
-                    outlined = true,
+                    button = if (plugged) "Allow yolibro to use the Kobo" else "Choose the Kobo again",
+                    onClick = pickFolder,
+                    outlined = !plugged,
                 )
                 KoboViewModel.Status.Unreadable -> Explain(
                     "yolibro can see your Kobo but couldn't read its list of books. " +
@@ -156,22 +171,34 @@ private fun Explain(text: String, button: String, onClick: () -> Unit, outlined:
 @Composable
 private fun Books(rows: List<KoboViewModel.Row>, selected: Set<String>, onToggle: (String) -> Unit) {
     var filter by rememberSaveable { mutableStateOf("") }
-    val wanted = SearchText.normalize(filter.trim())
-    val shown = if (wanted.isEmpty()) rows else rows.filter {
-        wanted in SearchText.normalize(it.kobo.title) || wanted in SearchText.normalize(it.kobo.author)
+    // Every word typed, in the title or the author, in any order ("dick sheep").
+    val words = SearchText.normalize(filter).split(' ').filter { it.isNotBlank() }
+    val shown = if (words.isEmpty()) rows else rows.filter { row ->
+        val text = SearchText.normalize(row.kobo.title + " " + row.kobo.author)
+        words.all { it in text }
     }
+    val wanted = words.joinToString(" ")
     val (linked, others) = shown.partition { it.linked != null }
+    Column(Modifier.fillMaxSize()) {
+    // Stays above the list while it scrolls.
+    OutlinedTextField(
+        value = filter,
+        onValueChange = { filter = it },
+        placeholder = { Text("Search the books on your Kobo") },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = if (filter.isNotEmpty()) {
+            { IconButton(onClick = { filter = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear") } }
+        } else {
+            null
+        },
+        singleLine = true,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    )
     LazyColumn(Modifier.fillMaxSize()) {
-        item {
-            OutlinedTextField(
-                value = filter,
-                onValueChange = { filter = it },
-                label = { Text("Find a book on the Kobo") },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-            )
+        if (shown.isEmpty()) {
+            item { Heading("No book on the Kobo matches") }
         }
         if (linked.isNotEmpty()) {
             item { Heading("In yolibro, linked") }
@@ -180,10 +207,13 @@ private fun Books(rows: List<KoboViewModel.Row>, selected: Set<String>, onToggle
             }
             item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
         }
-        item { Heading(if (others.isEmpty() && wanted.isEmpty()) "Every book on the Kobo is in yolibro" else "On your Kobo") }
+        if (others.isNotEmpty() || wanted.isEmpty()) {
+            item { Heading(if (others.isEmpty()) "Every book on the Kobo is in yolibro" else "On your Kobo") }
+        }
         items(others, key = { "k:" + it.kobo.path }) { row ->
             BookRow(row, checked = row.kobo.path in selected, onToggle = { onToggle(row.kobo.path) })
         }
+    }
     }
 }
 

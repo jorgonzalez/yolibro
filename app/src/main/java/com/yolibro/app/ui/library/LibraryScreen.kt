@@ -26,6 +26,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TabletAndroid
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -91,6 +93,8 @@ fun LibraryScreen(
     onOpenBookId: (Long) -> Unit = {},
     onOpenOptions: () -> Unit,
     onOpenKobo: () -> Unit = {},
+    /** A Kobo is plugged in: a bar offers to open it. */
+    koboConnected: Boolean = false,
     /** Books opened with or shared to yolibro: added here, the single one then opened. */
     incoming: List<Uri> = emptyList(),
     onIncomingTaken: () -> Unit = {},
@@ -221,16 +225,18 @@ fun LibraryScreen(
     ) { padding ->
         val all = books
         val list = shown
+        Column(Modifier.padding(padding).fillMaxSize()) {
+        if (koboConnected) KoboBar(onOpenKobo)
         when {
-            all == null || list == null -> Box(Modifier.padding(padding).fillMaxSize())
+            all == null || list == null -> Box(Modifier.fillMaxSize())
             all.isEmpty() -> EmptyState(
                 "No books yet.\n\nTap “Add books” to pick EPUB files from this phone or from Drive. " +
                     "yolibro keeps its own copy of each one.",
-                Modifier.padding(padding),
+                Modifier,
             )
             else -> LazyColumn(
                 contentPadding = PaddingValues(top = 0.dp, bottom = 96.dp),
-                modifier = Modifier.padding(padding),
+                modifier = Modifier.fillMaxSize(),
             ) {
                 item(key = "filters") {
                     Row(
@@ -267,6 +273,7 @@ fun LibraryScreen(
                     )
                 }
             }
+        }
         }
     }
 
@@ -391,4 +398,28 @@ private fun decodeCover(file: File, widthPx: Int): Bitmap? = try {
     BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
 } catch (e: Exception) {
     null
+}
+
+/** The Kobo is plugged in: open it (to add books, and later to sync places). */
+@Composable
+private fun KoboBar(onOpen: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.TabletAndroid, contentDescription = null)
+            Text(
+                "Your Kobo is connected",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp),
+            )
+            TextButton(onClick = onOpen) { Text("Open") }
+        }
+    }
 }

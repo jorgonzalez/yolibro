@@ -1,11 +1,8 @@
 package com.yolibro.app.ui.kobo
 
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
-import android.os.Build
-import android.os.storage.StorageManager
-import android.os.storage.StorageVolume
-import androidx.annotation.RequiresApi
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.yolibro.app.YoLibroApp
@@ -73,25 +70,16 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
-    // Plugging the Kobo in or out while this screen is open (Android 11 and later tell).
-    private val storage = application.getSystemService(StorageManager::class.java)
-    private val volumes: Volumes? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Volumes() else null
-
-    @RequiresApi(Build.VERSION_CODES.R)
-    private inner class Volumes : StorageManager.StorageVolumeCallback() {
-        override fun onStateChanged(volume: StorageVolume) = refresh()
-    }
+    /** Whether a Kobo is plugged in (also before its folder was allowed). */
+    val plugged: StateFlow<Boolean> = app.koboVolumes.plugged
 
     init {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            volumes?.let { storage.registerStorageVolumeCallback(application.mainExecutor, it) }
-        }
-        refresh()
+        // Plugging the Kobo in or out while this screen is open.
+        viewModelScope.launch { plugged.collect { refresh() } }
     }
 
-    override fun onCleared() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) volumes?.let { storage.unregisterStorageVolumeCallback(it) }
-    }
+    /** The folder picker opened right at the Kobo, when it's plugged in; else null (the plain picker). */
+    fun pickerAtKobo(): Intent? = app.koboVolumes.pickerAtKobo()
 
     /** Looks at the Kobo again (on opening the screen, coming back to it, plugging in). */
     fun refresh() {
@@ -115,7 +103,7 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) { kobo.isKobo(uri) }
             if (!ok) {
-                _message.value = "That folder isn't a Kobo's main folder. Choose KOBOeReader itself, with the Kobo plugged in."
+                _message.value = "That folder isn't the Kobo's main folder. Choose the Kobo drive itself (KOBOeReader), not a folder inside it."
                 return@launch
             }
             app.settings.koboFolder.value?.let { old -> if (old != uri.toString()) kobo.forget(Uri.parse(old)) }
