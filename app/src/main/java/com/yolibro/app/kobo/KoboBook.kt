@@ -53,6 +53,29 @@ object KoboPaths {
         }
     }
 
+    /**
+     * Whether two paths name the same file, however their accents are stored ("ñ" as one
+     * character or as "n" and a tilde: phones and Kobos don't always agree) and ignoring case.
+     */
+    fun samePath(a: String, b: String): Boolean {
+        fun key(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFC).lowercase()
+        return key(a) == key(b)
+    }
+
+    /**
+     * Which Kobo book a book sent from yolibro became once the Kobo added it: the one at
+     * [sentPath] (however its accents are stored), or else the only one with [title] in
+     * the folder it was sent to. Null if the Kobo hasn't added it (yet).
+     */
+    fun arrived(sentPath: String, title: String, onKobo: List<KoboBook>): KoboBook? {
+        onKobo.firstOrNull { samePath(it.path, sentPath) }?.let { return it }
+        val folder = sentPath.substringBeforeLast('/', "") + "/"
+        return onKobo.filter { it.path.startsWith(folder) && sameTitle(it.title, title) }.singleOrNull()
+    }
+
+    /** Epoch ms as Kobo writes times: "2026-12-01T10:02:43Z". */
+    fun isoTime(ms: Long): String = Instant.ofEpochSecond(ms / 1000).toString()
+
     /** Whether [mime] is a book yolibro can open (EPUB or kepub; not PDF). */
     fun isEpub(mime: String?): Boolean =
         mime == "application/epub+zip" || mime == "application/x-kobo-epub+zip"

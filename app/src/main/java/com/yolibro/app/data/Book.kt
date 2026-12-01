@@ -36,4 +36,6 @@ data class Book(
     val bookmarkParagraph: Int? = null,
     /** The same file on the user's Kobo, from its top folder, when linked to it; null otherwise. */
     val koboPath: String? = null,
+    /** When the place last moved (epoch ms): reading here, or taken from the Kobo; null if never. */
+    val positionAt: Long? = null,
 )

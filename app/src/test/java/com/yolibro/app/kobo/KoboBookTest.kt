@@ -38,6 +38,21 @@ class KoboBookTest {
     }
 
     @Test
+    fun sentBooksAreFoundOnceTheKoboAddsThem() {
+        fun book(path: String, title: String) = KoboBook(path, title, "", true, 0, null, null, null, false)
+        val nfc = "yolibro/Ana - El a\u00F1o.kepub.epub" // ñ as one character
+        val nfd = "yolibro/Ana - El an\u0303o.kepub.epub" // n and a tilde
+        assertTrue(KoboPaths.samePath(nfc, nfd))
+        assertTrue(KoboPaths.samePath("yolibro/X.kepub.epub", "YOLIBRO/x.KEPUB.epub"))
+        assertFalse(KoboPaths.samePath("yolibro/X.kepub.epub", "yolibro/Y.kepub.epub"))
+        val onKobo = listOf(book(nfd, "El año"), book("Ana/Other.kepub.epub", "Other"))
+        assertEquals(nfd, KoboPaths.arrived(nfc, "El año", onKobo)?.path)
+        // Renamed by the Kobo: the same title in the folder it was sent to.
+        assertEquals(nfd, KoboPaths.arrived("yolibro/Ana - El ano (2).kepub.epub", "El año", onKobo)?.path)
+        assertNull(KoboPaths.arrived("yolibro/Nothing.kepub.epub", "Nothing", onKobo))
+    }
+
+    @Test
     fun fileNamesOnTheKobo() {
         assertEquals("Clara Ventura - The Keeper.kepub.epub", KoboDevice.fileName("The Keeper", "Clara Ventura"))
         assertEquals("Ventura, Clara - Who_ Why_.kepub.epub", KoboDevice.fileName("Who? Why?", "Ventura, Clara"))

@@ -30,6 +30,13 @@ build records its commit id; both show under About in Options.
   place), copies it into a "yolibro" folder on the Kobo and uses that same file itself,
   keeping your place. The Kobo adds them when you unplug it. Calibre doesn't know about
   books sent this way.
+- Sync places with the Kobo: each time the Kobo is connected, its screen lists the
+  linked books that are at different places on each side (chapter, first words, how
+  far and when), suggests syncing from the one read last, and lets you choose per book:
+  Kobo → yolibro, yolibro → Kobo, or leave it. Writing a place to the Kobo goes into
+  its own list of books, as Calibre does, after a backup (on the phone and next to it
+  on the Kobo); the Kobo opens there once unplugged. Options › Kobo can turn writing
+  off.
 
 ## 0.3.1 - 2026-11-30
 

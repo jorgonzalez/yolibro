@@ -115,6 +115,7 @@ fun YoLibroRoot(incoming: StateFlow<List<Uri>>, onIncomingTaken: () -> Unit) {
             val paragraphPause by settings.paragraphPause.collectAsStateWithLifecycle()
             val progressScope by settings.progressScope.collectAsStateWithLifecycle()
             val bookBar by settings.bookBar.collectAsStateWithLifecycle()
+            val koboWrite by settings.koboWrite.collectAsStateWithLifecycle()
             val readNoteRefs by settings.readNoteRefs.collectAsStateWithLifecycle()
             val readerTheme by settings.readerTheme.collectAsStateWithLifecycle()
             val readerFont by settings.readerFont.collectAsStateWithLifecycle()
@@ -135,6 +136,8 @@ fun YoLibroRoot(incoming: StateFlow<List<Uri>>, onIncomingTaken: () -> Unit) {
                 onSetProgressScope = settings::setProgressScope,
                 bookBar = bookBar,
                 onSetBookBar = settings::setBookBar,
+                koboWrite = koboWrite,
+                onSetKoboWrite = settings::setKoboWrite,
                 readNoteRefs = readNoteRefs,
                 onSetReadNoteRefs = settings::setReadNoteRefs,
                 readerTheme = readerTheme,

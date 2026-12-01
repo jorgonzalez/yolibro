@@ -82,6 +82,16 @@ class AppSettings(context: Context) {
         prefs.edit().putString(KEY_KOBO_FOLDER, uri).apply()
     }
 
+    private val _koboWrite = MutableStateFlow(prefs.getBoolean(KEY_KOBO_WRITE, true))
+
+    /** Whether yolibro may write reading places into the Kobo's database (when syncing). */
+    val koboWrite: StateFlow<Boolean> = _koboWrite.asStateFlow()
+
+    fun setKoboWrite(on: Boolean) {
+        _koboWrite.value = on
+        prefs.edit().putBoolean(KEY_KOBO_WRITE, on).apply()
+    }
+
     private val _readNoteRefs = MutableStateFlow(prefs.getBoolean(KEY_READ_NOTE_REFS, false))
 
     /** Whether note markers ("text[1]") are read aloud; off by default, they stay on screen either way. */
@@ -167,6 +177,7 @@ class AppSettings(context: Context) {
         const val KEY_READ_NOTE_REFS = "read_note_refs"
         const val KEY_BOOK_BAR = "book_bar"
         const val KEY_KOBO_FOLDER = "kobo_folder"
+        const val KEY_KOBO_WRITE = "kobo_write"
         const val KEY_LIBRARY_SORT = "library_sort"
         const val KEY_READER_THEME = "reader_theme"
         const val KEY_READER_FONT = "reader_font"
