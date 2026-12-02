@@ -72,6 +72,16 @@ class AppSettings(context: Context) {
         prefs.edit().putBoolean(KEY_BOOK_BAR, on).apply()
     }
 
+    private val _coverWhileListening = MutableStateFlow(prefs.getBoolean(KEY_COVER_WHILE_LISTENING, false))
+
+    /** Whether the reader shows the book's cover instead of the page while it is read aloud. */
+    val coverWhileListening: StateFlow<Boolean> = _coverWhileListening.asStateFlow()
+
+    fun setCoverWhileListening(on: Boolean) {
+        _coverWhileListening.value = on
+        prefs.edit().putBoolean(KEY_COVER_WHILE_LISTENING, on).apply()
+    }
+
     private val _koboFolder = MutableStateFlow(prefs.getString(KEY_KOBO_FOLDER, null))
 
     /** The Kobo's top folder as allowed by the user (a document tree URI), or null before that. */
@@ -176,6 +186,7 @@ class AppSettings(context: Context) {
         const val KEY_PROGRESS_SCOPE = "progress_scope"
         const val KEY_READ_NOTE_REFS = "read_note_refs"
         const val KEY_BOOK_BAR = "book_bar"
+        const val KEY_COVER_WHILE_LISTENING = "cover_while_listening"
         const val KEY_KOBO_FOLDER = "kobo_folder"
         const val KEY_KOBO_WRITE = "kobo_write"
         const val KEY_LIBRARY_SORT = "library_sort"

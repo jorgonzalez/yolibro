@@ -33,7 +33,7 @@ class BookPlayer(
     /** Leave note markers ("text[1]") out of what is read (Options). */
     private val skipNoteRefs: () -> Boolean = { true },
 ) {
-    private class Open(val bookId: Long, val title: String, val language: String?, val reader: EpubReader) {
+    private class Open(val bookId: Long, val title: String, val language: String?, val reader: EpubReader, val cover: java.io.File?) {
         val nav = BookNavigation(reader.book)
 
         /** Numbered paragraphs (title included) of each chapter read, for progress. */
@@ -156,6 +156,10 @@ class BookPlayer(
         speaker.stop()
     }
 
+    /** The cover file of book [bookId] if it is the one open for reading and has a cover. */
+    fun coverFile(bookId: Long): java.io.File? =
+        synchronized(lock) { open }?.takeIf { it.bookId == bookId }?.cover?.takeIf { it.exists() }
+
     /** Starts reading book [bookId] at chapter [chapter] (spine index), paragraph and character. */
     suspend fun play(bookId: Long, chapter: Int, paragraph: Int, offset: Int) {
         val book = db.books().byId(bookId) ?: return
@@ -163,7 +167,7 @@ class BookPlayer(
             synchronized(lock) {
                 open?.takeIf { it.bookId == bookId } ?: run {
                     open?.reader?.close()
-                    Open(bookId, book.title, book.language, EpubReader(files.bookFile(book))).also { open = it }
+                    Open(bookId, book.title, book.language, EpubReader(files.bookFile(book)), files.coverFile(book)).also { open = it }
                 }
             }
         }

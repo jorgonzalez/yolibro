@@ -6,6 +6,10 @@ build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Cover while listening: a new switch in Options › Progress bar shows the book's
+  cover (and the chapter) instead of the page while it is read aloud. The button at
+  the top switches to the text, still following the voice, and back.
+- The lock screen, the media card and the notification now show the book's cover.
 - Fixed: syncing a place to the Kobo could send it to the wrong chapter. When the place
   was at the very top of a chapter, yolibro wrote only the chapter's file, and in books
   where one file holds several chapters the Kobo then opened at the first of them. It
