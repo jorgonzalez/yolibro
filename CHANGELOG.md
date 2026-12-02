@@ -4,6 +4,15 @@ Versions are `major.minor.patch`, set in `app/build.gradle.kts` (`appVersionName
 The build number (Android `versionCode`) is the number of git commits, and every
 build records its commit id; both show under About in Options.
 
+## Unreleased
+
+- Fixed: syncing a place to the Kobo could send it to the wrong chapter. When the place
+  was at the very top of a chapter, yolibro wrote only the chapter's file, and in books
+  where one file holds several chapters the Kobo then opened at the first of them. It
+  now always points at a sentence, and both ways it measures how far into a file a place
+  is over the whole file (as the Kobo does), not one chapter of it. When both sides were
+  read at about the same time, Sync now suggests leaving the book as it is.
+
 ## 0.4.0 - 2026-12-01
 
 - Book progress at the bottom: a second, thin bar at the very bottom of the reader
