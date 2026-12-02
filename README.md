@@ -14,10 +14,17 @@ screen, and reading that carries on with the screen off.
   <img src="docs/screenshots/phone-contents.png" width="200" alt="Contents, with Go to bookmark at the top">
   <img src="docs/screenshots/phone-lockscreen.png" width="300" alt="Lock screen: the book and chapter, play/pause, back/next sentence around the progress bar, back/next paragraph">
 </p>
+<p>
+  <img src="docs/screenshots/phone-kobo-connected.png" width="200" alt="Library with the Kobo plugged in: a bar says the Kobo is connected, with Open">
+  <img src="docs/screenshots/phone-kobo-sync.png" width="200" alt="Kobo screen: a book at different places on the Kobo and in yolibro, each place with its chapter, opening words, percent and when; choose Kobo to yolibro, yolibro to Kobo or Leave; Sync">
+  <img src="docs/screenshots/phone-kobo-books.png" width="200" alt="Kobo screen: books in yolibro linked to the Kobo, and books only on the Kobo, ticked to add to yolibro">
+</p>
 
 The library, reading aloud on a sepia page (with the bookmark's folded corner), search
-inside a book, Options, the contents, and the lock screen while listening. The books
-shown are samples made for these screenshots.
+inside a book, Options, the contents, and the lock screen while listening. Then Kobo
+sync: the library when the Kobo is plugged in, a book at different places on each side
+with the way to sync it, and the books linked or only on the Kobo. The books (and the
+Kobo's contents) shown are samples made for these screenshots.
 
 It is built on the read-aloud and reader code of
 [yoreader](https://github.com/jorgonzalez/yoreader), an RSS reader by the same author.
