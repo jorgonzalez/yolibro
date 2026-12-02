@@ -11,23 +11,57 @@ object KoboPlaces {
     data class Place(val chapter: Int, val paragraph: Int)
 
     /**
-     * Where [kobo] says reading stopped, in [file] (the same book): the chapter from the
-     * file Kobo names, and in it the paragraph holding Kobo's marker (kepubs: exact), or
-     * else as far into the chapter as Kobo says. Null when Kobo has no place or it isn't in
-     * this file. Paragraphs are numbered as the reader numbers them ([skipNoteRefs] as set).
+     * The chapters yolibro made from one file of the book (a file can hold several: Kobo
+     * counts places in files, yolibro in chapters), in order, with their paragraphs.
+     */
+    private class Part(val chapter: Int, val readable: Html.Readable) {
+        /** Each paragraph's length (+1 for the break), to measure how far into the file a place is. */
+        val lengths = readable.paragraphs.map { it.length + 1 }
+        val total = lengths.sum()
+    }
+
+    private fun parts(r: EpubReader, path: String, skipNoteRefs: Boolean): List<Part> =
+        r.book.chapters.filter { it.path == path }.map { c ->
+            Part(c.index, ArticleHtml.readable(r.chapterBody(c.index), c.title.orEmpty(), skipNoteRefs))
+        }
+
+    /**
+     * Where [kobo] says reading stopped, in [file] (the same book): the paragraph holding
+     * Kobo's marker (kepubs: exact); without one, as far through the file Kobo names as
+     * Kobo says (its progress counts the whole file, which may hold several chapters).
+     * Null when Kobo has no place or the file isn't in this book. Paragraphs are numbered
+     * as the reader numbers them ([skipNoteRefs] as set).
      */
     fun toYolibro(file: File, kobo: KoboBook, skipNoteRefs: Boolean): Place? {
         val place = KoboPlace.parse(kobo.bookmark) ?: return null
         return EpubReader(file).use { r ->
-            val chapter = r.chapterFor(place.file, place.spanId) ?: return@use null
-            val title = r.book.chapters[chapter].title.orEmpty()
-            val readable = ArticleHtml.readable(r.chapterBody(chapter), title, skipNoteRefs)
-            val count = readable.paragraphs.size
-            val paragraph = place.spanId?.let { paragraphOf(readable.html, it) }
-                ?: kobo.chapterProgress?.takeIf { count > 0 }?.let { (1 + (it * count).toInt()).coerceIn(1, count) }
-                ?: 0
-            Place(chapter, paragraph)
+            val parts = parts(r, place.file, skipNoteRefs)
+            if (parts.isEmpty()) return@use null
+            place.spanId?.let { id ->
+                val chapter = r.chapterFor(place.file, id)
+                val part = parts.firstOrNull { it.chapter == chapter }
+                part?.let { paragraphOf(it.readable.html, id) }?.let { return@use Place(part.chapter, it) }
+            }
+            atFraction(parts, kobo.chapterProgress ?: 0.0)
         }
+    }
+
+    /** The paragraph [fraction] of the way through the file made of [parts]. */
+    private fun atFraction(parts: List<Part>, fraction: Double): Place {
+        val all = parts.sumOf { it.total }
+        if (all == 0) return Place(parts.first().chapter, 0)
+        var left = (fraction.coerceIn(0.0, 1.0) * all).toLong()
+        for (part in parts) {
+            if (left < part.total) {
+                for ((i, n) in part.lengths.withIndex()) {
+                    if (left < n) return Place(part.chapter, i + 1)
+                    left -= n
+                }
+            }
+            left -= part.total
+        }
+        val last = parts.last()
+        return Place(last.chapter, last.lengths.size.coerceAtLeast(0))
     }
 
     /** Where to write a place into Kobo's database: its bookmark ("file#kobo.P.S" or the file) and how far into that file. */
@@ -35,16 +69,22 @@ object KoboPlaces {
 
     /**
      * yolibro's place (chapter, paragraph) in [file] as Kobo records it: the chapter's file
-     * and the first Kobo marker in that paragraph (a kepub: exact), or else just the file
-     * and how far into it. Null if the chapter isn't in the book.
+     * and a Kobo marker (a kepub): the first in that paragraph, or the next one after it
+     * (the top of a chapter is its first sentence), never just the file, which Kobo reads
+     * as the file's start and so the first chapter in it. Also how far through that whole
+     * file the place is. Without markers (a plain EPUB), the file and that fraction. Null
+     * if the chapter isn't in the book.
      */
     fun toKobo(file: File, chapter: Int, paragraph: Int, skipNoteRefs: Boolean): KoboWrite? =
         EpubReader(file).use { r ->
             val c = r.book.chapters.getOrNull(chapter) ?: return@use null
-            val readable = ArticleHtml.readable(r.chapterBody(chapter), c.title.orEmpty(), skipNoteRefs)
-            val count = readable.paragraphs.size
-            val progress = if (count == 0) 0.0 else ((paragraph - 1).coerceAtLeast(0).toDouble() / count).coerceIn(0.0, 1.0)
-            val marker = firstMarker(readable.html, paragraph)
+            val parts = parts(r, c.path, skipNoteRefs)
+            val part = parts.firstOrNull { it.chapter == chapter } ?: return@use null
+            val all = parts.sumOf { it.total }
+            val before = parts.takeWhile { it !== part }.sumOf { it.total } +
+                part.lengths.take((paragraph - 1).coerceAtLeast(0)).sum()
+            val progress = if (all == 0) 0.0 else (before.toDouble() / all).coerceIn(0.0, 1.0)
+            val marker = markerFrom(part.readable.html, paragraph)
             KoboWrite(if (marker != null) "${c.path}#$marker" else c.path, progress)
         }
 
@@ -69,12 +109,20 @@ object KoboPlaces {
         return all.take(n).joinToString(" ") + if (all.size > n) "…" else ""
     }
 
-    /** The first Kobo marker inside paragraph [paragraph] of the reader's [html]; null if it has none. */
-    internal fun firstMarker(html: String, paragraph: Int): String? {
-        val wanted = paragraph.toString()
-        val block = Jsoup.parseBodyFragment(html).getElementsByAttribute(Html.PARAGRAPH_ATTR)
-            .firstOrNull { wanted in it.attr(Html.PARAGRAPH_ATTR).split(' ') } ?: return null
-        return block.select("span.koboSpan[id]").firstOrNull()?.id()
+    /**
+     * The first Kobo marker in paragraph [paragraph] of the reader's [html], or else in the
+     * first paragraph after it that has one; for paragraph 0 or 1 (the top), the first in
+     * the chapter. Null if there's none from there on.
+     */
+    internal fun markerFrom(html: String, paragraph: Int): String? {
+        val doc = Jsoup.parseBodyFragment(html)
+        if (paragraph <= 1) return doc.select("span.koboSpan[id]").firstOrNull()?.id()
+        for (block in doc.getElementsByAttribute(Html.PARAGRAPH_ATTR)) {
+            val numbers = block.attr(Html.PARAGRAPH_ATTR).split(' ').mapNotNull { it.toIntOrNull() }
+            if (numbers.none { it >= paragraph }) continue
+            block.select("span.koboSpan[id]").firstOrNull()?.let { return it.id() }
+        }
+        return null
     }
 
     /** The paragraph number of the element with [id] in the reader's [html] (its nearest numbered block). */

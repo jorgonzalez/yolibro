@@ -137,7 +137,11 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
                         place.chapter == book.chapterIndex && kotlin.math.abs(place.paragraph - book.paragraph) <= 1
                     }
                     if (same) return@mapNotNull null
-                    val koboNewer = (k.lastRead ?: 0L) > (yolibroAt ?: 0L)
+                    val koboTime = k.lastRead ?: 0L
+                    val yolibroTime = yolibroAt ?: 0L
+                    // Read at about the same time on both: no way to tell which is right.
+                    val tie = kotlin.math.abs(koboTime - yolibroTime) < TIE_MS
+                    val koboNewer = koboTime > yolibroTime
                     Difference(
                         book = book,
                         kobo = k,
@@ -147,6 +151,7 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
                         koboAt = k.lastRead,
                         yolibroAt = yolibroAt,
                         suggested = when {
+                            tie -> Direction.LEAVE
                             koboNewer && place != null -> Direction.TO_YOLIBRO
                             app.settings.koboWrite.value -> Direction.TO_KOBO
                             else -> Direction.LEAVE
@@ -437,5 +442,10 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
 
     fun messageShown() {
         _message.value = null
+    }
+
+    private companion object {
+        /** Places reached within this of each other count as read at the same time. */
+        const val TIE_MS = 5 * 60_000L
     }
 }

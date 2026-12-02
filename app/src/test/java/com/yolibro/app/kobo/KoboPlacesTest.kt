@@ -3,6 +3,7 @@ package com.yolibro.app.kobo
 import com.yolibro.app.epub.TestEpubs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -56,7 +57,7 @@ class KoboPlacesTest {
         val file = kepub()
         // A plain EPUB's point: only the file is used, then Kobo's progress in it.
         assertEquals(KoboPlaces.Place(1, 3), KoboPlaces.toYolibro(file, kobo("text/part2.xhtml#point(/1/4/2:0)", 0.5), false))
-        assertEquals(KoboPlaces.Place(1, 0), KoboPlaces.toYolibro(file, kobo("text/part2.xhtml"), false))
+        assertEquals(KoboPlaces.Place(1, 1), KoboPlaces.toYolibro(file, kobo("text/part2.xhtml"), false))
         // A marker that isn't there: the progress again.
         assertEquals(KoboPlaces.Place(1, 4), KoboPlaces.toYolibro(file, kobo("text/part2.xhtml#kobo.99.1", 0.9), false))
     }
@@ -64,16 +65,70 @@ class KoboPlacesTest {
     @Test
     fun yolibrosPlaceAsTheKoboWritesIt() {
         val file = kepub()
-        assertEquals(KoboPlaces.KoboWrite("text/part2.xhtml#kobo.3.1", 0.5), KoboPlaces.toKobo(file, 1, 3, false))
+        val w = KoboPlaces.toKobo(file, 1, 3, false)!!
+        assertEquals("text/part2.xhtml#kobo.3.1", w.bookmark)
+        assertTrue(w.chapterProgress > 0.3 && w.chapterProgress < 0.7)
         assertEquals("text/part1.xhtml#kobo.1.1", KoboPlaces.toKobo(file, 0, 1, false)!!.bookmark)
-        // No such paragraph: the file only.
-        assertEquals("text/part1.xhtml", KoboPlaces.toKobo(file, 0, 0, false)!!.bookmark)
+        // The top of a chapter: its first sentence, not just the file.
+        assertEquals("text/part1.xhtml#kobo.1.1", KoboPlaces.toKobo(file, 0, 0, false)!!.bookmark)
+        assertEquals(0.0, KoboPlaces.toKobo(file, 0, 0, false)!!.chapterProgress, 0.0)
         assertNull(KoboPlaces.toKobo(file, 9, 1, false))
         // And back again: the same paragraph.
         for (p in 1..4) {
             val w = KoboPlaces.toKobo(file, 1, p, false)!!
             assertEquals(KoboPlaces.Place(1, p), KoboPlaces.toYolibro(file, kobo(w.bookmark, w.chapterProgress), false))
         }
+    }
+
+    /** One file holding three chapters (as Calibre's split files often do), each starting at an anchor. */
+    private fun oneFileThreeChapters(): File {
+        var p = 0
+        fun chapter(id: String, name: String) = buildString {
+            p++
+            append("<h2 id=\"$id\">${span(p, 1, name)}</h2>")
+            repeat(3) { n ->
+                p++
+                append("<p>${span(p, 1, "$name, paragraph ${n + 1}. ")}${span(p, 2, "More of it.")}</p>")
+            }
+        }
+        val body = chapter("a", "SEVEN") + chapter("b", "EIGHT") + chapter("c", "NINE")
+        val nav = """<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body>
+            <nav epub:type="toc"><ol><li><a href="text/all.xhtml#a">SEVEN</a></li><li><a href="text/all.xhtml#b">EIGHT</a></li>
+            <li><a href="text/all.xhtml#c">NINE</a></li></ol></nav></body></html>"""
+        val bytes = TestEpubs.zip(
+            mapOf(
+                "META-INF/container.xml" to """<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles>
+                    <rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>""".toByteArray(),
+                "content.opf" to """<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+                    <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Split</dc:title><dc:language>en</dc:language></metadata>
+                    <manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+                    <item id="all" href="text/all.xhtml" media-type="application/xhtml+xml"/></manifest>
+                    <spine><itemref idref="all"/></spine></package>""".toByteArray(),
+                "nav.xhtml" to nav.toByteArray(),
+                "text/all.xhtml" to """<html xmlns="http://www.w3.org/1999/xhtml"><body><div id="book-columns"><div id="book-inner">$body</div></div></body></html>""".toByteArray(),
+            ),
+        )
+        return File.createTempFile("split", ".kepub.epub").apply { writeBytes(bytes); deleteOnExit() }
+    }
+
+    @Test
+    fun aFileWithSeveralChaptersKeepsTheRightOne() {
+        val file = oneFileThreeChapters()
+        // Chapters 0, 1, 2 come from the one file. The top of the third (paragraph 0) must point
+        // into the third, not just at the file, which Kobo reads as its start (the first chapter).
+        val top = KoboPlaces.toKobo(file, 2, 0, false)!!
+        assertEquals("text/all.xhtml#kobo.10.1", top.bookmark) // its first paragraph (the repeated heading isn't shown)
+        assertTrue(top.chapterProgress > 0.6)
+        assertEquals(KoboPlaces.Place(2, 1), KoboPlaces.toYolibro(file, kobo(top.bookmark, top.chapterProgress), false))
+        // Every place there and back lands where it started (the top comes back as its first paragraph).
+        for (chapter in 0..2) for (paragraph in 1..3) {
+            val w = KoboPlaces.toKobo(file, chapter, paragraph, false)!!
+            assertEquals(KoboPlaces.Place(chapter, paragraph), KoboPlaces.toYolibro(file, kobo(w.bookmark, w.chapterProgress), false))
+        }
+        // Kobo with no marker: how far through the whole file it is.
+        assertEquals(0, KoboPlaces.toYolibro(file, kobo("text/all.xhtml", 0.0), false)!!.chapter)
+        assertEquals(1, KoboPlaces.toYolibro(file, kobo("text/all.xhtml", 0.5), false)!!.chapter)
+        assertEquals(2, KoboPlaces.toYolibro(file, kobo("text/all.xhtml", 0.95), false)!!.chapter)
     }
 
     @Test
