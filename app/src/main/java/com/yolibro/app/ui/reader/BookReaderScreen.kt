@@ -1,6 +1,18 @@
 package com.yolibro.app.ui.reader
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.Article
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import com.yolibro.app.data.decodeCover
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -103,6 +115,11 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
     val timer by vm.sleepTimer.collectAsStateWithLifecycle()
     val progressScope by vm.progressScope.collectAsStateWithLifecycle()
     val bookBarOn by vm.bookBar.collectAsStateWithLifecycle()
+    val coverOn by vm.coverWhileListening.collectAsStateWithLifecycle()
+    // The cover stands in for the page while listening (Options); the top-bar button
+    // switches to the text and back for this listening session.
+    var textInstead by remember(listening) { mutableStateOf(false) }
+    val coverShown = coverOn && listening && !textInstead && state.error == null && state.html != null
     // What's left on the timer, updated every few seconds for a minutes timer.
     val timerLabel by produceState<String?>(null, timer) {
         while (true) {
@@ -147,6 +164,15 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
                     }
                 },
                 actions = {
+                    if (coverOn && listening && state.error == null && state.html != null) {
+                        IconButton(onClick = { textInstead = !textInstead }) {
+                            if (textInstead) {
+                                Icon(Icons.Default.Image, contentDescription = "Show the cover")
+                            } else {
+                                Icon(Icons.AutoMirrored.Filled.Article, contentDescription = "Show the text")
+                            }
+                        }
+                    }
                     if (state.error == null && state.chapterCount > 0) {
                         IconButton(onClick = { showSearch = true }) {
                             Icon(Icons.Default.Search, contentDescription = "Search in the book")
@@ -273,7 +299,9 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
                     },
                 )
             }
-            if (html != null && state.error == null) {
+            if (coverShown) {
+                ListeningCover(vm.coverFile, state.bookTitle, state.chapterTitle)
+            } else if (html != null && state.error == null) {
                 DogEar(
                     folded = state.onBookmarkedPage,
                     onToggle = {
@@ -441,6 +469,66 @@ private fun BookSearch(vm: BookReaderViewModel, onOpen: (BookReaderViewModel.Sea
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The book's cover over the page while it is read aloud (Options), with the chapter
+ * under it; the book's title on a plain card when it has no cover. The page stays
+ * underneath, following the voice, so the text is back in place when switched to.
+ */
+@Composable
+private fun ListeningCover(file: java.io.File?, title: String, chapter: String?) {
+    val widthPx = with(androidx.compose.ui.platform.LocalDensity.current) { 360.dp.roundToPx() }
+    val cover by produceState<android.graphics.Bitmap?>(null, file) {
+        value = file?.let { withContext(Dispatchers.IO) { decodeCover(it, widthPx) } }
+    }
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            val bitmap = cover
+            if (bitmap != null) {
+                androidx.compose.foundation.Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = "Cover of $title",
+                    contentScale = ContentScale.Fit,
+                    // As wide as fits (small cover images grow too), never taller than the space.
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .fillMaxWidth(0.8f)
+                        .aspectRatio(bitmap.width.toFloat() / bitmap.height, matchHeightConstraintsFirst = false)
+                        .clip(RoundedCornerShape(8.dp)),
+                )
+            } else {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth(0.6f).aspectRatio(2f / 3f),
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+            chapter?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
             }
         }
     }

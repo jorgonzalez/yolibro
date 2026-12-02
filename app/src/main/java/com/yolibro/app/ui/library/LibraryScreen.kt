@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yolibro.app.data.Book
+import com.yolibro.app.data.decodeCover
 import com.yolibro.app.ui.components.ConfirmDialog
 import com.yolibro.app.ui.components.EmptyState
 import kotlinx.coroutines.Dispatchers
@@ -387,17 +388,6 @@ private fun Cover(book: Book, file: File?) {
             )
         }
     }
-}
-
-/** Decodes [file] scaled down to about [widthPx] wide (covers can be several MB). */
-private fun decodeCover(file: File, widthPx: Int): Bitmap? = try {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(file.path, bounds)
-    var sample = 1
-    while (bounds.outWidth / (sample * 2) >= widthPx) sample *= 2
-    BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
-} catch (e: Exception) {
-    null
 }
 
 /** The Kobo is plugged in: open it (to add books, and later to sync places). */

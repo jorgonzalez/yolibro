@@ -97,6 +97,8 @@ fun OptionsScreen(
     onSetProgressScope: (ProgressScope) -> Unit,
     bookBar: Boolean,
     onSetBookBar: (Boolean) -> Unit,
+    coverWhileListening: Boolean,
+    onSetCoverWhileListening: (Boolean) -> Unit,
     koboWrite: Boolean,
     onSetKoboWrite: (Boolean) -> Unit,
     readNoteRefs: Boolean,
@@ -275,6 +277,24 @@ fun OptionsScreen(
                     )
                 }
                 Switch(checked = bookBar, onCheckedChange = null, modifier = Modifier.padding(start = 16.dp))
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = coverWhileListening, role = Role.Switch, onValueChange = onSetCoverWhileListening)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Cover while listening", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Show the book's cover instead of the page while it is read aloud. " +
+                            "The button at the top switches to the text and back.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = coverWhileListening, onCheckedChange = null, modifier = Modifier.padding(start = 16.dp))
             }
 
             HorizontalDivider(Modifier.padding(top = 8.dp))

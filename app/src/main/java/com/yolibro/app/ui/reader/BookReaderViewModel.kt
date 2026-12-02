@@ -104,6 +104,7 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
                 _state.update { it.copy(loading = false, error = "This book is no longer in the library.") }
                 return@launch
             }
+            coverFile = app.bookFiles.coverFile(row)?.takeIf { it.exists() }
             try {
                 val opened = withContext(Dispatchers.IO) { EpubReader(app.bookFiles.bookFile(row)) }
                 reader = opened
@@ -257,6 +258,13 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
 
     /** What the progress bar measures (Options): the chapter or the whole book. */
     val progressScope: StateFlow<ProgressScope> = app.settings.progressScope
+
+    /** Whether to show the cover instead of the page while listening (Options). */
+    val coverWhileListening: StateFlow<Boolean> = app.settings.coverWhileListening
+
+    /** The book's cover file, or null when it has none (known once the book is loaded). */
+    var coverFile: java.io.File? = null
+        private set
 
     /** Whether to show the whole book's bar at the very bottom too (Options). */
     val bookBar: StateFlow<Boolean> = app.settings.bookBar

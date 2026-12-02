@@ -20,6 +20,7 @@ import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import androidx.core.app.NotificationCompat
+import com.yolibro.app.data.decodeCover
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.media.app.NotificationCompat.MediaStyle
@@ -69,6 +70,18 @@ class ReadAloudService : Service() {
     /** What the notification and the session's metadata last showed (see [render]). */
     private var lastShown: List<Any?>? = null
     private var lastDescribed: List<Any?>? = null
+
+    /** The cover shown on the lock screen and in the notification, for the book [coverBookId]. */
+    private var coverBookId: Long? = null
+    private var cover: android.graphics.Bitmap? = null
+
+    private fun coverFor(bookId: Long): android.graphics.Bitmap? {
+        if (bookId != coverBookId) {
+            coverBookId = bookId
+            cover = player.coverFile(bookId)?.let { decodeCover(it, COVER_PX) }
+        }
+        return cover
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -156,7 +169,8 @@ class ReadAloudService : Service() {
 
         val progress = player.progress(settings.progressScope.value)
         val duration = progress?.let { SpokenTime.millis(it.total, rate) }
-        val described = listOf(s.title, s.subtitle, duration)
+        val art = s.articleId?.let { coverFor(it) }
+        val described = listOf(s.title, s.subtitle, duration, art)
         if (described != lastDescribed) {
             lastDescribed = described
             session.setMetadata(
@@ -166,6 +180,8 @@ class ReadAloudService : Service() {
                     // An estimated length, so Android shows a progress bar (chapter or book,
                     // as chosen in Options) that can be dragged.
                     .apply { duration?.let { putLong(MediaMetadataCompat.METADATA_KEY_DURATION, it) } }
+                    // The book's cover as the lock screen's and media card's picture.
+                    .apply { art?.let { putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, it) } }
                     .build()
             )
         }
@@ -199,13 +215,14 @@ class ReadAloudService : Service() {
         // again only when one of those changes (the progress position travels in the
         // session state above). Re-posting at every paragraph woke the system hundreds of
         // times an hour.
-        val shown = listOf(s.title, s.subtitle, speaking, rate)
+        val shown = listOf(s.title, s.subtitle, speaking, rate, art)
         if (inForeground && shown == lastShown) return
         lastShown = shown
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_read_aloud)
             .setContentTitle(s.title)
+            .setLargeIcon(art)
             .setContentText(
                 listOfNotNull(s.subtitle, if (speaking) null else "Paused", SpeechRate.label(rate)).joinToString(" · ")
             )
@@ -409,6 +426,8 @@ class ReadAloudService : Service() {
     companion object {
         private const val CHANNEL_ID = "read_aloud"
         private const val NOTIFICATION_ID = 1
+        /** Width the cover is decoded at for the lock screen: sharp enough, small enough to pass to Android. */
+        private const val COVER_PX = 512
         private const val ACTION_PAUSE = "com.yolibro.app.tts.PAUSE"
         private const val ACTION_RESUME = "com.yolibro.app.tts.RESUME"
         private const val ACTION_STOP = "com.yolibro.app.tts.STOP"

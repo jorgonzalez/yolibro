@@ -4,6 +4,13 @@ Versions are `major.minor.patch`, set in `app/build.gradle.kts` (`appVersionName
 The build number (Android `versionCode`) is the number of git commits, and every
 build records its commit id; both show under About in Options.
 
+## Unreleased
+
+- Cover while listening: a new switch in Options › Progress bar shows the book's
+  cover (and the chapter) instead of the page while it is read aloud. The button at
+  the top switches to the text, still following the voice, and back.
+- The lock screen, the media card and the notification now show the book's cover.
+
 ## 0.4.0 - 2026-12-01
 
 - Book progress at the bottom: a second, thin bar at the very bottom of the reader
