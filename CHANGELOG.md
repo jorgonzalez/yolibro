@@ -16,6 +16,7 @@ build records its commit id; both show under About in Options.
   now always points at a sentence, and both ways it measures how far into a file a place
   is over the whole file (as the Kobo does), not one chapter of it. When both sides were
   read at about the same time, Sync now suggests leaving the book as it is.
+- Contents opens full height with the chapter being read in the middle of the list.
 
 ## 0.4.0 - 2026-12-01
 

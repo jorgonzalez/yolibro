@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -39,6 +40,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,10 +59,12 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.filled.Bookmark
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import com.yolibro.app.tts.SleepTimer
 import androidx.compose.runtime.produceState
 import com.yolibro.app.tts.TtsLanguages
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -335,7 +339,11 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
     }
 
     if (showContents) {
-        ModalBottomSheet(onDismissRequest = { showContents = false }) {
+        // Opened full height, so the list's middle is the middle of what's on screen.
+        ModalBottomSheet(
+            onDismissRequest = { showContents = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
             Contents(
                 bookmarkTitle = state.bookmark?.let { state.bookmarkTitle ?: "Bookmarked page" },
                 onBookmark = {
@@ -368,6 +376,16 @@ private fun Contents(
     val current = toc.indexOfFirst { it.path == currentPath && it.fragment == currentStartId && currentStartId != null }
         .takeIf { it >= 0 } ?: toc.indexOfFirst { it.path == currentPath }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
+    // Puts the current chapter in the middle of the list once it's laid out.
+    LaunchedEffect(current) {
+        if (current < 0) return@LaunchedEffect
+        snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 }
+        listState.scrollToItem(current)
+        val info = listState.layoutInfo
+        val itemHeight = info.visibleItemsInfo.firstOrNull { it.index == current }?.size ?: 0
+        val viewport = info.viewportEndOffset - info.viewportStartOffset
+        listState.scrollBy(-(viewport - itemHeight) / 2f)
+    }
     Text(
         "Contents",
         style = MaterialTheme.typography.titleMedium,
