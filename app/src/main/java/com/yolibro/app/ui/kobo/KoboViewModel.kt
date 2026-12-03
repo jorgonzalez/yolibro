@@ -77,7 +77,7 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
      * A linked book whose place isn't the same on both sides: each side's place for
      * people ([koboSpot], [yolibroSpot]) and when it was reached, Kobo's place in yolibro's
      * terms ([koboPlace], null if the Kobo hasn't opened it), and the suggested direction
-     * (from the side read last).
+     * ([suggest]: towards the side further into the book).
      */
     data class Difference(
         val book: Book,
@@ -137,11 +137,6 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
                         place.chapter == book.chapterIndex && kotlin.math.abs(place.paragraph - book.paragraph) <= 1
                     }
                     if (same) return@mapNotNull null
-                    val koboTime = k.lastRead ?: 0L
-                    val yolibroTime = yolibroAt ?: 0L
-                    // Read at about the same time on both: no way to tell which is right.
-                    val tie = kotlin.math.abs(koboTime - yolibroTime) < TIE_MS
-                    val koboNewer = koboTime > yolibroTime
                     Difference(
                         book = book,
                         kobo = k,
@@ -150,12 +145,11 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
                         yolibroSpot = KoboPlaces.describe(file, book.chapterIndex, book.paragraph, skip),
                         koboAt = k.lastRead,
                         yolibroAt = yolibroAt,
-                        suggested = when {
-                            tie -> Direction.LEAVE
-                            koboNewer && place != null -> Direction.TO_YOLIBRO
-                            app.settings.koboWrite.value -> Direction.TO_KOBO
-                            else -> Direction.LEAVE
-                        },
+                        suggested = suggest(
+                            kobo = place,
+                            yolibro = KoboPlaces.Place(book.chapterIndex, book.paragraph),
+                            canWrite = app.settings.koboWrite.value,
+                        ),
                     )
                 } catch (e: Exception) {
                     null
@@ -444,8 +438,21 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
         _message.value = null
     }
 
-    private companion object {
-        /** Places reached within this of each other count as read at the same time. */
-        const val TIE_MS = 5 * 60_000L
+    companion object {
+        /**
+         * Which way to sync a book whose places differ: from the side further into the
+         * book, not the one read last (reading on the Kobo, then listening in yolibro from
+         * an older place, must not send the Kobo back). [kobo] is null when the Kobo hasn't
+         * opened it; writing to the Kobo only if [canWrite]. Either way can still be chosen.
+         */
+        internal fun suggest(kobo: KoboPlaces.Place?, yolibro: KoboPlaces.Place, canWrite: Boolean): Direction {
+            val koboAhead = kobo != null &&
+                (kobo.chapter > yolibro.chapter || (kobo.chapter == yolibro.chapter && kobo.paragraph > yolibro.paragraph))
+            return when {
+                koboAhead -> Direction.TO_YOLIBRO
+                canWrite -> Direction.TO_KOBO
+                else -> Direction.LEAVE
+            }
+        }
     }
 }
