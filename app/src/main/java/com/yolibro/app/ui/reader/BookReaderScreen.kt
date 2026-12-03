@@ -381,10 +381,12 @@ private fun Contents(
         if (current < 0) return@LaunchedEffect
         snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 }
         listState.scrollToItem(current)
+        // Then from where it actually landed: near the end the list can't put it at the
+        // top, so moving it by a fixed half screen would overshoot.
         val info = listState.layoutInfo
-        val itemHeight = info.visibleItemsInfo.firstOrNull { it.index == current }?.size ?: 0
-        val viewport = info.viewportEndOffset - info.viewportStartOffset
-        listState.scrollBy(-(viewport - itemHeight) / 2f)
+        val item = info.visibleItemsInfo.firstOrNull { it.index == current } ?: return@LaunchedEffect
+        val middle = (info.viewportStartOffset + info.viewportEndOffset) / 2
+        listState.scrollBy((item.offset + item.size / 2 - middle).toFloat())
     }
     Text(
         "Contents",
