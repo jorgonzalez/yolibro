@@ -2,6 +2,7 @@ package com.yolibro.app.tts
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
@@ -238,8 +239,8 @@ class ArticleSpeaker(
     fun previousSentence() {
         val s = _state.value
         if (!s.isActive || chunks.isEmpty()) return
-        val at = SpeechText.Spot(s.position, if (s.status == Status.PAUSED) resumeOffset else spokenOffset)
-        jumpTo(SpeechText.previousSentence(chunks, at))
+        val at = recentBack() ?: SpeechText.Spot(s.position, if (s.status == Status.PAUSED) resumeOffset else spokenOffset)
+        backTo(SpeechText.previousSentence(chunks, at))
     }
 
     /** On to the next sentence; past the last one, to whatever comes next ([onFinished]). */
@@ -280,8 +281,8 @@ class ArticleSpeaker(
     fun previousParagraph() {
         val s = _state.value
         if (!s.isActive || chunks.isEmpty()) return
-        val at = SpeechText.Spot(s.position, if (s.status == Status.PAUSED) resumeOffset else spokenOffset)
-        jumpTo(SpeechText.previousParagraph(chunkParagraph, chunkStart, at))
+        val at = recentBack() ?: SpeechText.Spot(s.position, if (s.status == Status.PAUSED) resumeOffset else spokenOffset)
+        backTo(SpeechText.previousParagraph(chunkParagraph, chunkStart, at))
     }
 
     /** On to the next paragraph; past the last one, to whatever comes next ([onFinished]). */
@@ -311,7 +312,24 @@ class ArticleSpeaker(
     }
 
     /** Reading moves to [spot]: speaking from there, or (paused) ready to resume there. */
+    // Where the last "back" went, and when. Another back soon after goes on from there to
+    // the sentence or paragraph before, however much has been read since: without this,
+    // a second tap had to land within the first few characters or it only restarted the
+    // same sentence again.
+    private var lastBackSpot: SpeechText.Spot? = null
+    private var lastBackAt = 0L
+
+    private fun recentBack(): SpeechText.Spot? =
+        lastBackSpot?.takeIf { SystemClock.elapsedRealtime() - lastBackAt < BACK_AGAIN_MS }
+
+    private fun backTo(spot: SpeechText.Spot) {
+        jumpTo(spot)
+        lastBackSpot = spot
+        lastBackAt = SystemClock.elapsedRealtime()
+    }
+
     private fun jumpTo(spot: SpeechText.Spot) {
+        lastBackSpot = null // any other move starts afresh
         val s = _state.value
         when (s.status) {
             Status.SPEAKING -> if (engineReady) {
@@ -580,6 +598,8 @@ class ArticleSpeaker(
 
     private companion object {
         const val TAG = "ArticleSpeaker"
+        /** How soon another "back" must come to keep stepping back, not restart. */
+        const val BACK_AGAIN_MS = 3000L
         const val PREFS = "speech"
         const val KEY_RATE = "rate"
 

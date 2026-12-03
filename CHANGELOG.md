@@ -17,6 +17,8 @@ build records its commit id; both show under About in Options.
   is over the whole file (as the Kobo does), not one chapter of it. When both sides were
   read at about the same time, Sync now suggests leaving the book as it is.
 - Contents opens full height with the chapter being read in the middle of the list.
+- Going back a sentence or paragraph is easier: another tap within 3 seconds always
+  steps back once more, instead of having to come within the first moment of the sentence.
 
 ## 0.4.0 - 2026-12-01
 
