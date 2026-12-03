@@ -39,6 +39,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Scaffold
@@ -142,12 +145,15 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
     }
     val context = LocalContext.current
     var showContents by remember { mutableStateOf(false) }
+    // Where the top bar ends (px from the window's top): the contents sheet stops there.
+    var topBarBottom by remember { mutableStateOf(0f) }
     var showSearch by remember { mutableStateOf(false) }
     BackHandler(enabled = state.canGoBack) { vm.back() }
 
     Scaffold(
         topBar = {
             TopAppBar(
+                modifier = Modifier.onGloballyPositioned { topBarBottom = it.boundsInWindow().bottom },
                 title = {
                     Column {
                         Text(state.bookTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -340,9 +346,12 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
 
     if (showContents) {
         // Opened full height, so the list's middle is the middle of what's on screen.
+        // Never taller than the space below the top bar, so the book's title stays in view.
+        val barHeight = with(LocalDensity.current) { topBarBottom.toDp() }
         ModalBottomSheet(
             onDismissRequest = { showContents = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            modifier = Modifier.padding(top = barHeight),
         ) {
             Contents(
                 bookmarkTitle = state.bookmark?.let { state.bookmarkTitle ?: "Bookmarked page" },
