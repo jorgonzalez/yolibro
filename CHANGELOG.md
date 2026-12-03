@@ -14,8 +14,10 @@ build records its commit id; both show under About in Options.
   was at the very top of a chapter, yolibro wrote only the chapter's file, and in books
   where one file holds several chapters the Kobo then opened at the first of them. It
   now always points at a sentence, and both ways it measures how far into a file a place
-  is over the whole file (as the Kobo does), not one chapter of it. When both sides were
-  read at about the same time, Sync now suggests leaving the book as it is.
+  is over the whole file (as the Kobo does), not one chapter of it.
+- Sync now suggests the place further into the book, not the one read last. Reading on
+  the Kobo and then listening in yolibro from an older place no longer sends the Kobo
+  back. Each book can still be synced the other way, or left.
 - Contents opens full height with the chapter being read in the middle of the list.
 - Going back a sentence or paragraph is easier: another tap within 3 seconds always
   steps back once more, instead of having to come within the first moment of the sentence.
