@@ -4,7 +4,7 @@ Versions are `major.minor.patch`, set in `app/build.gradle.kts` (`appVersionName
 The build number (Android `versionCode`) is the number of git commits, and every
 build records its commit id; both show under About in Options.
 
-## Unreleased
+## 0.5.0 - 2026-12-04
 
 - Cover while listening: a new switch in Options › Progress bar shows the book's
   cover (and the chapter) instead of the page while it is read aloud. The button at
@@ -20,7 +20,9 @@ build records its commit id; both show under About in Options.
   back. Each book can still be synced the other way, or left.
 - Fixed: a book listened to the end opened on a blank page. Looking for the place to
   show went through a billion paragraph numbers one by one and hung the page.
-- Contents opens full height with the chapter being read in the middle of the list.
+- Contents opens with the chapter being read in the middle of the list (near the end of
+  a book, as close as the list allows), and stops below the top bar, so the book and
+  chapter stay in view.
 - Going back a sentence or paragraph is easier: another tap within 3 seconds always
   steps back once more, instead of having to come within the first moment of the sentence.
 

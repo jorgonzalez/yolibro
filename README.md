@@ -12,6 +12,7 @@ screen, and reading that carries on with the screen off.
 </p>
 <p>
   <img src="docs/screenshots/phone-contents.png" width="200" alt="Contents, with Go to bookmark at the top">
+  <img src="docs/screenshots/phone-cover-listening.png" width="200" alt="Cover while listening: the book's cover and the chapter instead of the page, with the read-aloud controls">
   <img src="docs/screenshots/phone-lockscreen.png" width="300" alt="Lock screen: the book and chapter, play/pause, back/next sentence around the progress bar, back/next paragraph">
 </p>
 <p>
@@ -21,7 +22,8 @@ screen, and reading that carries on with the screen off.
 </p>
 
 The library, reading aloud on a sepia page (with the bookmark's folded corner), search
-inside a book, Options, the contents, and the lock screen while listening. Then Kobo
+inside a book, Options, the contents, the cover shown while listening, and the lock
+screen while listening. Then Kobo
 sync: the library when the Kobo is plugged in, a book at different places on each side
 with the way to sync it, and the books linked or only on the Kobo. The books (and the
 Kobo's contents) shown are samples made for these screenshots.
@@ -56,7 +58,7 @@ This is in version 0.4.0:
   reading, finished).
 - Reader: one chapter at a time in the chosen look (dark, sepia or light page; sans or
   serif; line spacing) and text size, with the book's images; contents (chapters and
-  sections), previous/next chapter, links inside the book with Back to return, web links
+  sections, opened around the chapter being read), previous/next chapter, links inside the book with Back to return, web links
   in the browser. Pages never go online.
 - Search inside a book: every chapter, the words typed together and in order (or, if
   that finds nothing, all of them anywhere; case, accents and punctuation ignored);
@@ -66,7 +68,11 @@ This is in version 0.4.0:
 - Read aloud: from the place shown or where listening stopped, following the text on
   screen, chapter after chapter, also with the screen off; voice language, speed, back
   a sentence / next sentence, back a paragraph / next paragraph, pause and stop (play/pause,
-  sentence and paragraph buttons also on the lock screen); tap a paragraph to read from it.
+  sentence and paragraph buttons also on the lock screen; tapping back again within 3
+  seconds keeps stepping back); tap a paragraph to read from it.
+- Cover while listening (Options): the book's cover and the chapter instead of the page
+  while it's read aloud, with a button to switch to the text. The lock screen, media
+  card and notification show the cover too.
 - Headphone, car and watch buttons: play/pause (also the single headset button), next and
   previous sentence.
 - A pause between paragraphs when reading aloud, adjustable in Options.
@@ -75,10 +81,10 @@ This is in version 0.4.0:
   your page on the Kobo (a copy already in yolibro takes the Kobo's file instead of
   being duplicated). And send books from yolibro to the Kobo, converted to kepub (as
   Calibre does) so the Kobo keeps exact places; they go into a "yolibro" folder there.
-  On every connect it lists the linked books at different places on each side and
-  syncs the way you choose per book (Kobo → yolibro or yolibro → Kobo, after a backup
-  of the Kobo's database; writing can be turned off in Options). Nothing is installed
-  on the Kobo.
+  On every connect it lists the linked books at different places on each side,
+  suggests the place further into the book, and syncs the way you choose per book
+  (Kobo → yolibro or yolibro → Kobo, after a backup of the Kobo's database; writing
+  can be turned off in Options). Nothing is installed on the Kobo.
 - One bookmark per book: fold the page's top-right corner; Go to bookmark in Contents.
 - Note markers ("text[1]") are skipped when reading aloud, unless turned on in Options.
 - Progress bar (chapter or book) in the reader and on the lock screen, with the time
