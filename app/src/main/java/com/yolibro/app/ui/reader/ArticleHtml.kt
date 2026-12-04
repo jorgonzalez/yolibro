@@ -233,12 +233,20 @@ internal object ArticleHtml {
 
     private val SCRIPT = """
         var yrEl = null;
+        // The element of paragraph i, or else of the nearest one before it. One pass over
+        // the numbered elements: counting down from i, one query each, hung the page when
+        // i was far past the end (a book listened to the end is saved at a huge paragraph).
         function yrFind(i) {
-          for (var k = i; k >= 0; k--) {
-            var el = document.querySelector('[${Html.PARAGRAPH_ATTR}~="' + k + '"]');
-            if (el) return el;
+          var els = document.querySelectorAll('[${Html.PARAGRAPH_ATTR}]');
+          var best = null, bestN = -1;
+          for (var k = 0; k < els.length; k++) {
+            var ns = els[k].getAttribute('${Html.PARAGRAPH_ATTR}').split(' ');
+            for (var j = 0; j < ns.length; j++) {
+              var n = parseInt(ns[j], 10);
+              if (!isNaN(n) && n <= i && n > bestN) { best = els[k]; bestN = n; }
+            }
           }
-          return null;
+          return best;
         }
         document.addEventListener('click', function (e) {
           if (!e.target.closest || e.target.closest('a')) return;
