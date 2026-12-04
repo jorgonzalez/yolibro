@@ -18,6 +18,8 @@ build records its commit id; both show under About in Options.
 - Sync now suggests the place further into the book, not the one read last. Reading on
   the Kobo and then listening in yolibro from an older place no longer sends the Kobo
   back. Each book can still be synced the other way, or left.
+- Fixed: a book listened to the end opened on a blank page. Looking for the place to
+  show went through a billion paragraph numbers one by one and hung the page.
 - Contents opens full height with the chapter being read in the middle of the list.
 - Going back a sentence or paragraph is easier: another tap within 3 seconds always
   steps back once more, instead of having to come within the first moment of the sentence.
