@@ -4,6 +4,13 @@ Versions are `major.minor.patch`, set in `app/build.gradle.kts` (`appVersionName
 The build number (Android `versionCode`) is the number of git commits, and every
 build records its commit id; both show under About in Options.
 
+## Unreleased
+
+- Kobo sync: a book finished on the Kobo now shows as finished and is suggested
+  "Kobo → yolibro", which puts yolibro at the end of the book. Before, the Kobo
+  had often cleared its place on finishing, so it showed as "not opened" and only
+  "yolibro → Kobo" was offered.
+
 ## 0.5.0 - 2026-12-04
 
 - Cover while listening: a new switch in Options › Progress bar shows the book's

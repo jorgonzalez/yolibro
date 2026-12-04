@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yolibro.app.data.Book
+import com.yolibro.app.kobo.KoboPlaces
 import com.yolibro.app.text.SearchText
 
 /**
@@ -406,8 +407,8 @@ private fun DifferenceRow(
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(d.book.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Place("Kobo", d.koboSpot?.let { "${it.chapter} · “${it.words}”" } ?: "not opened", d.koboAt, "${d.kobo.percentRead}%")
-        Place("yolibro", d.yolibroSpot?.let { "${it.chapter} · “${it.words}”" } ?: "the beginning", d.yolibroAt, "${(d.book.progress * 100).toInt()}%")
+        Place("Kobo", d.koboSpot?.let(::spotText) ?: "not opened", d.koboAt, if (d.kobo.finished) "finished" else "${d.kobo.percentRead}%")
+        Place("yolibro", d.yolibroSpot?.let(::spotText) ?: "the beginning", d.yolibroAt, "${(d.book.progress * 100).toInt()}%")
         val options = buildList {
             if (d.koboPlace != null) add(KoboViewModel.Direction.TO_YOLIBRO to "Kobo → yolibro")
             if (writeToKobo) add(KoboViewModel.Direction.TO_KOBO to "yolibro → Kobo")
@@ -426,6 +427,9 @@ private fun DifferenceRow(
         }
     }
 }
+
+/** "Chapter · “first words…”", or "the end of Chapter" past its last paragraph. */
+private fun spotText(s: KoboPlaces.Spot) = if (s.words.isBlank()) "the end of ${s.chapter}" else "${s.chapter} · “${s.words}”"
 
 @Composable
 private fun Place(side: String, where: String, at: Long?, percent: String) {

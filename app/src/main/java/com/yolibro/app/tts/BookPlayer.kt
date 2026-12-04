@@ -5,6 +5,7 @@ import com.yolibro.app.data.AppDatabase
 import com.yolibro.app.data.BookFiles
 import com.yolibro.app.epub.BookNavigation
 import com.yolibro.app.epub.EpubReader
+import com.yolibro.app.kobo.KoboPlaces
 import com.yolibro.app.ui.reader.ArticleHtml
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -221,7 +222,7 @@ class BookPlayer(
         }
         // End of the book.
         val id = o.bookId
-        runBlocking { db.books().savePosition(id, lastChapter(o), Int.MAX_VALUE / 2, 0, 1f) }
+        runBlocking { db.books().savePosition(id, lastChapter(o), KoboPlaces.END, 0, 1f) }
         return false
     }
 
