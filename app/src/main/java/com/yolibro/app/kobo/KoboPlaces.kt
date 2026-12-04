@@ -11,6 +11,12 @@ object KoboPlaces {
     data class Place(val chapter: Int, val paragraph: Int)
 
     /**
+     * The paragraph that stands for "the end of the chapter", past its last one: what the
+     * player saves when a book is listened to the end, and where a book finished on the Kobo goes.
+     */
+    const val END = Int.MAX_VALUE / 2
+
+    /**
      * The chapters yolibro made from one file of the book (a file can hold several: Kobo
      * counts places in files, yolibro in chapters), in order, with their paragraphs.
      */
@@ -29,10 +35,15 @@ object KoboPlaces {
      * Where [kobo] says reading stopped, in [file] (the same book): the paragraph holding
      * Kobo's marker (kepubs: exact); without one, as far through the file Kobo names as
      * Kobo says (its progress counts the whole file, which may hold several chapters).
+     * A book finished on the Kobo is at the end of its last chapter ([END]), whatever its
+     * bookmark says (the Kobo often clears it on finishing).
      * Null when Kobo has no place or the file isn't in this book. Paragraphs are numbered
      * as the reader numbers them ([skipNoteRefs] as set).
      */
     fun toYolibro(file: File, kobo: KoboBook, skipNoteRefs: Boolean): Place? {
+        if (kobo.finished) {
+            return EpubReader(file).use { r -> r.book.readingOrder.lastOrNull()?.let { Place(it.index, END) } }
+        }
         val place = KoboPlace.parse(kobo.bookmark) ?: return null
         return EpubReader(file).use { r ->
             val parts = parts(r, place.file, skipNoteRefs)
@@ -88,7 +99,10 @@ object KoboPlaces {
             KoboWrite(if (marker != null) "${c.path}#$marker" else c.path, progress)
         }
 
-    /** A place for people: the chapter's name (or "Part N") and the first words of the paragraph. */
+    /**
+     * A place for people: the chapter's name (or "Part N") and the first words of the
+     * paragraph; no words at the end of the chapter ([END]).
+     */
     data class Spot(val chapter: String, val words: String)
 
     fun describe(file: File, chapter: Int, paragraph: Int, skipNoteRefs: Boolean): Spot? =
@@ -97,6 +111,7 @@ object KoboPlaces {
             val readable = ArticleHtml.readable(r.chapterBody(chapter), c.title.orEmpty(), skipNoteRefs)
             val name = c.title?.takeIf { it.isNotBlank() }
                 ?: "Part ${r.book.readingOrder.indexOfFirst { it.index == chapter }.coerceAtLeast(0) + 1}"
+            if (paragraph > readable.paragraphs.size) return@use Spot(name, "")
             val text = readable.paragraphs.getOrNull(paragraph - 1) ?: readable.paragraphs.firstOrNull().orEmpty()
             Spot(name, words(text, WORDS))
         }

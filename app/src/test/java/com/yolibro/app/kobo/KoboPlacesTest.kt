@@ -38,9 +38,9 @@ class KoboPlacesTest {
         }
     }
 
-    private fun kobo(bookmark: String?, chapterProgress: Double? = null) = KoboBook(
-        path = "A/B.kepub.epub", title = "Kepub", author = "", kepub = true, percentRead = 40,
-        bookmark = bookmark, chapterProgress = chapterProgress, lastRead = 1L, finished = false,
+    private fun kobo(bookmark: String?, chapterProgress: Double? = null, finished: Boolean = false) = KoboBook(
+        path = "A/B.kepub.epub", title = "Kepub", author = "", kepub = true, percentRead = if (finished) 100 else 40,
+        bookmark = bookmark, chapterProgress = chapterProgress, lastRead = 1L, finished = finished,
     )
 
     @Test
@@ -145,5 +145,15 @@ class KoboPlacesTest {
         val file = kepub()
         assertNull(KoboPlaces.toYolibro(file, kobo(null), false))
         assertNull(KoboPlaces.toYolibro(file, kobo("text/elsewhere.xhtml#kobo.1.1"), false))
+    }
+
+    @Test
+    fun finishedOnTheKoboIsTheEndOfTheBook() {
+        val file = kepub()
+        val end = KoboPlaces.Place(1, KoboPlaces.END)
+        // The Kobo often clears its bookmark when a book is finished; and when it keeps one, finished still wins.
+        assertEquals(end, KoboPlaces.toYolibro(file, kobo(null, finished = true), false))
+        assertEquals(end, KoboPlaces.toYolibro(file, kobo("text/part1.xhtml#kobo.2.2", 0.3, finished = true), false))
+        assertEquals(KoboPlaces.Spot("Part 2", ""), KoboPlaces.describe(file, 1, KoboPlaces.END, false))
     }
 }
