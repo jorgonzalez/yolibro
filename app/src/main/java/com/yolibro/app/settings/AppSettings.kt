@@ -102,6 +102,19 @@ class AppSettings(context: Context) {
         prefs.edit().putBoolean(KEY_KOBO_WRITE, on).apply()
     }
 
+    private val _lookUpApp = MutableStateFlow(prefs.getString(KEY_LOOK_UP_APP, null))
+
+    /**
+     * The app that "Look up" sends selected words to (a flattened ComponentName), or null
+     * to ask which one next time.
+     */
+    val lookUpApp: StateFlow<String?> = _lookUpApp.asStateFlow()
+
+    fun setLookUpApp(component: String?) {
+        _lookUpApp.value = component
+        prefs.edit().putString(KEY_LOOK_UP_APP, component).apply()
+    }
+
     private val _readNoteRefs = MutableStateFlow(prefs.getBoolean(KEY_READ_NOTE_REFS, false))
 
     /** Whether note markers ("text[1]") are read aloud; off by default, they stay on screen either way. */
@@ -189,6 +202,7 @@ class AppSettings(context: Context) {
         const val KEY_COVER_WHILE_LISTENING = "cover_while_listening"
         const val KEY_KOBO_FOLDER = "kobo_folder"
         const val KEY_KOBO_WRITE = "kobo_write"
+        const val KEY_LOOK_UP_APP = "look_up_app"
         const val KEY_LIBRARY_SORT = "library_sort"
         const val KEY_READER_THEME = "reader_theme"
         const val KEY_READER_FONT = "reader_font"
