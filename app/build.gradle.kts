@@ -8,10 +8,12 @@ plugins {
 }
 
 // --- Versioning -------------------------------------------------------------------
-// versionName is set by hand (see CHANGELOG.md). versionCode and the commit id come
-// from git, so every commit builds a higher number and each build says what code it
-// is. Without git (e.g. a source zip) they fall back to 1 / "unknown".
-val appVersionName = "0.5.0"
+// versionName and versionCode are set by hand (see CHANGELOG.md): raise versionCode by
+// 1 in every release. It is a fixed number, not computed from git, because F-Droid
+// reads it from this file. The commit id comes from git, so each build says what code
+// it is; without git (e.g. a source zip) it is "unknown".
+val appVersionName = "0.6.0"
+val appVersionCode = 121
 
 fun git(vararg args: String): String? = try {
     providers.exec {
@@ -22,7 +24,6 @@ fun git(vararg args: String): String? = try {
     null
 }
 
-val gitCommitCount = git("rev-list", "--count", "HEAD")?.toIntOrNull() ?: 1
 val gitCommit = (git("rev-parse", "--short", "HEAD") ?: "unknown") +
     if (git("status", "--porcelain") != null) "-dirty" else ""
 
@@ -47,7 +48,7 @@ android {
         applicationId = "com.yolibro.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = gitCommitCount
+        versionCode = appVersionCode
         versionName = appVersionName
         buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
     }

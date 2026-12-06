@@ -1,0 +1,32 @@
+yolibro is an EPUB reader that reads books aloud. It keeps a library of your books, each one remembering where you left it. While it reads, the paragraph being read is highlighted and followed on screen, and reading carries on with the screen off.
+
+<b>Library</b>
+<ul>
+<li>Add EPUB files from the phone, Drive or any storage app, or with Open with / Share. yolibro keeps its own copy.</li>
+<li>Covers, authors and progress; search, sort and filters (new, reading, finished). Duplicates are detected.</li>
+</ul>
+
+<b>Reading</b>
+<ul>
+<li>EPUB 2 and EPUB 3, with the book's images, contents, and links inside the book.</li>
+<li>Dark, sepia or light page; sans or serif font; text size and line spacing.</li>
+<li>Search inside a book, one bookmark per book, and a progress bar for the chapter and the book.</li>
+<li>Look up a word in a dictionary or translation app on the phone.</li>
+</ul>
+
+<b>Read aloud</b>
+<ul>
+<li>Uses the phone's text-to-speech voices, in 15 languages.</li>
+<li>Chapter after chapter, with speed, back/next sentence and paragraph, also on the lock screen.</li>
+<li>Note markers and underscore blanks are skipped.</li>
+<li>Sleep timer: after a number of chapters or minutes.</li>
+<li>The book's cover can be shown while listening.</li>
+</ul>
+
+<b>Kobo sync</b>
+<ul>
+<li>With a Kobo e-reader plugged in by USB, see the books on it, add them to yolibro, and send books to it as kepub.</li>
+<li>Sync the reading place either way, after a backup of the Kobo's database. Nothing is installed on the Kobo.</li>
+</ul>
+
+yolibro has no internet access, no ads and no tracking. Only DRM-free EPUB files are supported.

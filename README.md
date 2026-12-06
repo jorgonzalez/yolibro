@@ -42,7 +42,7 @@ SHA-256 of yolibro-0.5.0.apk: `ad6e41035c2d13cc689dd212c025c75313387f571980f5cc9
 
 ## Current state
 
-This is in version 0.5.0:
+This is in version 0.6.0:
 
 - Options: book text size, page (dark, sepia, light), font (sans, serif) and line spacing,
   with a live preview; the read-aloud languages
@@ -92,6 +92,7 @@ This is in version 0.5.0:
   can be turned off in Options). Nothing is installed on the Kobo.
 - One bookmark per book: fold the page's top-right corner; Go to bookmark in Contents.
 - Note markers ("text[1]") are skipped when reading aloud, unless turned on in Options.
+  Blanks and lines drawn with underscores ("____") are never read.
 - Progress bar (chapter or book) in the reader and on the lock screen, with the time
   left while listening; drag it to move. When it measures the chapter, a second bar
   at the very bottom shows the whole book (can be turned off in Options).
