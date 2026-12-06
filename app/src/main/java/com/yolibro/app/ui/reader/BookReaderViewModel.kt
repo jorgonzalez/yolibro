@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.yolibro.app.YoLibroApp
+import com.yolibro.app.epub.BookLengths
 import com.yolibro.app.epub.BookNavigation
 import com.yolibro.app.epub.BookUrls
 import com.yolibro.app.epub.EpubBook
@@ -72,6 +73,9 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
 
     private var reader: EpubReader? = null
     private var nav: BookNavigation? = null
+
+    /** Paragraph lengths, for book progress by characters (as listening counts it); null until measured. */
+    @Volatile private var lengths: BookLengths? = null
     private var book: EpubBook? = null
     private var loadJob: Job? = null
 
@@ -119,6 +123,7 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
                 setBookmarkState(row.bookmarkChapter?.let { c -> row.bookmarkParagraph?.let { c to it } })
                 if (saved != null) show(saved, paragraph = row.paragraph, keepOffset = true) else show(nav!!.first)
                 followSpeech()
+                lengths = withContext(Dispatchers.Default) { app.bookPlayer.lengths(bookId, opened) }
             } catch (e: EpubException) {
                 _state.update { it.copy(loading = false, error = e.message) }
             } catch (e: Exception) {
@@ -283,7 +288,7 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
         val top = s.topParagraph.coerceAtLeast(0)
         val f = when (scope) {
             ProgressScope.CHAPTER -> if (paragraphCount <= 0) 0f else (top.toFloat() / paragraphCount).coerceIn(0f, 1f)
-            ProgressScope.BOOK -> n.progress(s.chapter, top, paragraphCount)
+            ProgressScope.BOOK -> bookProgress(n, s.chapter, top, 0)
         }
         return f to "${(f * 100).toInt()}%"
     }
@@ -423,12 +428,16 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
         val n = nav ?: return
         val chapter = state.value.chapter
         val at = paragraph
-        val progress = n.progress(chapter, at, paragraphCount)
         val offset = charOffset
+        val progress = bookProgress(n, chapter, at, offset)
         app.appScope.launch {
             app.database.books().savePosition(bookId, chapter, at, offset, progress)
         }
     }
+
+    /** How far through the book a place is: by characters once measured, else by chapters. */
+    private fun bookProgress(n: BookNavigation, chapter: Int, paragraph: Int, offset: Int): Float =
+        lengths?.fraction(chapter, paragraph, offset) ?: n.progress(chapter, paragraph, paragraphCount)
 
     /**
      * Shows chapter [index] (a spine position), scrolled to [fragment] if given, or else
