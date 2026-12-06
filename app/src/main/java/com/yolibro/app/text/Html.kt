@@ -82,6 +82,9 @@ object Html {
     /** Note markers written into the text itself: "[12]", superscript digits. */
     private val INLINE_NOTE = Regex("\\s*\\[\\d{1,4}\\]|[⁰¹²³⁴⁵⁶⁷⁸⁹]+")
 
+    /** Blanks to fill in or lines drawn with underscores ("____"): never read aloud. */
+    private val UNDERSCORES = Regex("[_＿]{2,}")
+
     /**
      * Note references in [root]: links marked as such (EPUB `noteref`, `doc-noteref`),
      * links to a #fragment whose text is a marker ("[1]", "2", "*"), and superscript
@@ -104,7 +107,7 @@ object Html {
     /**
      * See [Readable]; paragraphs are numbered from [firstIndex]. With [skipNoteRefs], note
      * markers ([noteRefs], and "[12]" written in the text) are left out of the paragraphs
-     * read aloud; the HTML still shows them.
+     * read aloud; the HTML still shows them. Runs of underscores ("____") are never read.
      */
     fun readable(html: String, firstIndex: Int = 0, skipNoteRefs: Boolean = false): Readable {
         val body = Jsoup.parseBodyFragment(html).body()
@@ -118,7 +121,7 @@ object Html {
 
         fun endParagraph() {
             val raw = if (skipNoteRefs) INLINE_NOTE.replace(current, "") else current
-            val text = WHITESPACE.replace(raw, " ").trim()
+            val text = WHITESPACE.replace(UNDERSCORES.replace(raw, " "), " ").trim()
             if (text.isNotEmpty()) {
                 val index = (firstIndex + paragraphs.size).toString()
                 holder?.let { h ->

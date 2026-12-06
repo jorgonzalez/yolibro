@@ -54,4 +54,13 @@ class ReadableHtmlTest {
         // The page still shows the markers.
         assert(Html.readable(html, skipNoteRefs = true).html.contains("[1]"))
     }
+
+    @Test
+    fun underscoreBlanksAreNotRead() {
+        val html = "<p>Yo ____ a la escuela.</p><p>__________</p><p>snake_case stays</p>"
+        val r = Html.readable(html)
+        assertEquals(listOf("Yo a la escuela.", "snake_case stays"), r.paragraphs)
+        // The page still shows them.
+        assertTrue(r.html.contains("____"))
+    }
 }
