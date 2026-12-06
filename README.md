@@ -63,6 +63,11 @@ This is in version 0.5.0:
 - Search inside a book: every chapter, the words typed together and in order (or, if
   that finds nothing, all of them anywhere; case, accents and punctuation ignored);
   each place shows its chapter and the words around it; Back returns to where you were.
+- Look up a word: select a word (or a few) in a book and tap Look up, first in the
+  selection menu. It opens in a dictionary or translation app on the phone, any app
+  that offers itself when text is selected (for example an offline dictionary such
+  as Aard 2 or QuickDic, or a translator). yolibro asks which app the first time;
+  change it in Options. yolibro itself stays offline.
 - Each book remembers its place (chapter and paragraph at the top of the screen) and
   reopens there; the library shows each book's progress.
 - Read aloud: from the place shown or where listening stopped, following the text on

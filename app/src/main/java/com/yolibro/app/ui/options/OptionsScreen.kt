@@ -73,6 +73,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import com.yolibro.app.ui.reader.ArticleHtml
 import com.yolibro.app.ui.reader.ArticleWebView
+import com.yolibro.app.ui.reader.LookUpOption
 import com.yolibro.app.ui.reader.openExternal
 import kotlin.math.roundToInt
 
@@ -237,6 +238,10 @@ fun OptionsScreen(
             }
 
             HorizontalDivider(Modifier.padding(top = 16.dp))
+            SectionTitle("Dictionary")
+            LookUpOption()
+
+            HorizontalDivider(Modifier.padding(top = 8.dp))
             SectionTitle("Progress bar")
             Text(
                 "What the progress bar above the read-aloud controls and on the lock screen measures. " +

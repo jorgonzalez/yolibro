@@ -6,6 +6,9 @@ build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Look up a word: select a word in a book and tap Look up (first in the selection
+  menu) to open it in a dictionary or translation app on the phone. yolibro asks
+  which app the first time; change it in Options, under Dictionary.
 - Kobo sync: a book finished on the Kobo now shows as finished and is suggested
   "Kobo → yolibro", which puts yolibro at the end of the book. Before, the Kobo
   had often cleared its place on finishing, so it showed as "not opened" and only

@@ -21,7 +21,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -79,6 +81,8 @@ internal fun ArticleWebView(
     val look by appSettings.readerLook.collectAsStateWithLifecycle()
     val viewRef = remember { arrayOfNulls<WebView>(1) }
     val topHandler by rememberUpdatedState(onTopParagraph)
+    var lookingUp by remember { mutableStateOf<String?>(null) }
+    LookUpHandler(lookingUp) { lookingUp = null }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     if (onTopParagraph != null) {
         LaunchedEffect(Unit) {
@@ -109,8 +113,9 @@ internal fun ArticleWebView(
     }
     AndroidView(
         factory = { ctx ->
-            WebView(ctx).apply {
+            LookUpWebView(ctx).apply {
                 viewRef[0] = this
+                onLookUp = { lookingUp = it }
                 setBackgroundColor(look.theme.backgroundArgb.toInt())
                 settings.javaScriptEnabled = true
                 settings.allowFileAccess = false
