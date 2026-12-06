@@ -7,6 +7,8 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+## 0.6.1 - 2026-12-06 (build 122)
+
 - The library's progress for a book now matches the book progress bar in the reader.
   Both count characters, so a long chapter counts for more than a short one. The library
   used to count chapters, so it could show 24% while the reader showed 27%.
