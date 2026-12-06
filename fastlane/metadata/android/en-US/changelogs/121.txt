@@ -1,0 +1,3 @@
+- Look up a word: select it and tap Look up to open it in a dictionary or translation app on the phone. yolibro asks which app the first time; change it in Options, under Dictionary.
+- Read aloud no longer reads out blanks and lines drawn with underscores ("____").
+- Kobo sync: a book finished on the Kobo now shows as finished and can be synced to the end of the book in yolibro.

@@ -33,16 +33,16 @@ It is built on the read-aloud and reader code of
 
 ## Download
 
-**[yolibro-0.5.0.apk](https://github.com/jorgonzalez/yolibro/raw/main/releases/yolibro-0.5.0.apk)**
+**[yolibro-0.6.0.apk](https://github.com/jorgonzalez/yolibro/raw/main/releases/yolibro-0.6.0.apk)**
 (Android 8.0 or newer). Open it on the phone and allow installing from that source
 when asked. What's in each version: [CHANGELOG.md](CHANGELOG.md). All versions are
 in [releases/](releases/).
 
-SHA-256 of yolibro-0.5.0.apk: `ad6e41035c2d13cc689dd212c025c75313387f571980f5cc9eefe0f26c4566eb`
+SHA-256 of yolibro-0.6.0.apk: `35800cbcdc0d8de9a7d3a0819c251b004542d09f66f106c9308c2c9cb79ce36c`
 
 ## Current state
 
-This is in version 0.5.0:
+This is in version 0.6.0:
 
 - Options: book text size, page (dark, sepia, light), font (sans, serif) and line spacing,
   with a live preview; the read-aloud languages
@@ -92,6 +92,7 @@ This is in version 0.5.0:
   can be turned off in Options). Nothing is installed on the Kobo.
 - One bookmark per book: fold the page's top-right corner; Go to bookmark in Contents.
 - Note markers ("text[1]") are skipped when reading aloud, unless turned on in Options.
+  Blanks and lines drawn with underscores ("____") are never read.
 - Progress bar (chapter or book) in the reader and on the lock screen, with the time
   left while listening; drag it to move. When it measures the chapter, a second bar
   at the very bottom shows the whole book (can be turned off in Options).

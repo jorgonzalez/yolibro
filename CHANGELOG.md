@@ -1,10 +1,13 @@
 # Changelog
 
 Versions are `major.minor.patch`, set in `app/build.gradle.kts` (`appVersionName`).
-The build number (Android `versionCode`) is the number of git commits, and every
-build records its commit id; both show under About in Options.
+The build number (Android `versionCode`) is also set there, by hand, and raised by 1
+in every release (F-Droid reads it from that file; earlier builds counted git commits).
+Every build records its commit id; both show under About in Options.
 
 ## Unreleased
+
+## 0.6.0 - 2026-12-06 (build 121)
 
 - Look up a word: select a word in a book and tap Look up (first in the selection
   menu) to open it in a dictionary or translation app on the phone. yolibro asks
