@@ -7,6 +7,10 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Read aloud: the first word of a paragraph was sometimes cut off in books with lots
+  of short paragraphs, such as dialogue or word lists. The voice now prepares about
+  a minute of text ahead, not just the next two pieces, so it no longer runs out.
+
 ## 0.6.1 - 2026-12-06 (build 122)
 
 - The library's progress for a book now matches the book progress bar in the reader.
