@@ -40,6 +40,24 @@ in [releases/](releases/).
 
 SHA-256 of yolibro-0.6.1.apk: `83a37cbfef3684acd7f59b579dadd219858594c385259f46dca612961f84014f`
 
+### Voices
+
+yolibro reads aloud with the phone's own text-to-speech voices, so how it sounds
+depends on the voice chosen for each language in Android. With Speech Services by
+Google (the usual engine), these are the author's favourites:
+
+| Language | Voice |
+| --- | --- |
+| English | English (United States), Voice VI |
+| Spanish | Spanish (Spain), Voice III |
+| German | German (Germany), Voice III |
+
+To choose one: Android Settings › Text-to-speech output (under Accessibility on some
+phones) › the gear next to Speech Services by Google › Install voice data › the
+language. Tick a voice to hear a sample and to make it that language's voice;
+download it if asked, so it also works offline. If yolibro still uses the old voice,
+close it and open it again.
+
 ## Current state
 
 This is in version 0.6.1:
