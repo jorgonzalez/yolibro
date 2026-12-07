@@ -74,6 +74,7 @@ internal class SpeechAudio(context: Context, private val events: Events) {
 
     private var run = NONE
     private var parts: List<Part> = emptyList()
+    private var lengths: List<Int> = emptyList()
     private var synthesize: (Part, File) -> Boolean = { _, _ -> false }
     private val audio = HashMap<Int, Audio>()
     private val byId = HashMap<String, Int>()
@@ -90,6 +91,8 @@ internal class SpeechAudio(context: Context, private val events: Events) {
     /** Frames written into the track so far. */
     private var written = 0L
     private var lastOffset = -1
+    /** The track's underrun count when last looked at (logged when it grows). */
+    private var underruns = 0
 
     /**
      * Starts run [run]: [parts] in order, after a short silence (so Bluetooth outputs are
@@ -102,6 +105,7 @@ internal class SpeechAudio(context: Context, private val events: Events) {
         dir.listFiles()?.forEach { it.delete() }
         this.run = run
         this.parts = parts
+        lengths = parts.map { it.text.length }
         this.synthesize = synthesize
         wakeLock.acquire(WAKE_MS)
         requestMore()
@@ -174,9 +178,10 @@ internal class SpeechAudio(context: Context, private val events: Events) {
 
     private fun find(id: String?): Audio? = byId[id]?.let { audio[it] }
 
-    /** Asks for pieces up to [AHEAD] past the one being heard. */
+    /** Asks for pieces ahead of the one being heard, as far as [LookAhead] says. */
     private fun requestMore() {
-        while (requested < parts.size && requested <= current.coerceAtLeast(0) + AHEAD) {
+        val until = LookAhead.wanted(lengths, current, AHEAD, AHEAD_CHARS)
+        while (requested < until) {
             val k = requested++
             val part = parts[k]
             val silence = if (k == 0) LEAD_IN_MS else parts[k - 1].pauseAfterMs.coerceAtLeast(MIN_SILENCE_MS)
@@ -284,6 +289,12 @@ internal class SpeechAudio(context: Context, private val events: Events) {
             val t = track
             if (t != null) {
                 val head = t.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+                // The track ran dry (the engine fell behind): the next word may be clipped.
+                val n = t.underrunCount
+                if (n > underruns) {
+                    Log.w(TAG, "Track ran dry ($n times) while playing piece $current of ${parts.size}")
+                    underruns = n
+                }
                 // The piece being heard: the last one written that has started.
                 var k = current.coerceAtLeast(0)
                 while (audio[k + 1]?.let { it.startFrame in 0..head } == true) k++
@@ -350,6 +361,7 @@ internal class SpeechAudio(context: Context, private val events: Events) {
         current = -1
         written = 0
         lastOffset = -1
+        underruns = 0
         if (wakeLock.isHeld) wakeLock.release()
     }
 
@@ -360,8 +372,10 @@ internal class SpeechAudio(context: Context, private val events: Events) {
     private companion object {
         const val TAG = "SpeechAudio"
         const val NONE = Int.MIN_VALUE
-        /** Pieces made ahead of the one being heard. */
+        /** The least number of pieces made ahead of the one being heard. */
         const val AHEAD = 2
+        /** And at least this much text ahead (about a minute at 1x), for short paragraphs. */
+        const val AHEAD_CHARS = 1000
         const val POLL_MS = 150L
         /** Silence before speech (re)starts, so its first word isn't clipped. */
         const val LEAD_IN_MS = 250L
