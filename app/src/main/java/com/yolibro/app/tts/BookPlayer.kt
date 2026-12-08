@@ -42,15 +42,23 @@ class BookPlayer(
         @Volatile var lengths: BookLengths? = null
     }
 
-    /** The last book measured (by id), shared with the reader so both count progress alike. */
-    @Volatile private var measured: Pair<Long, BookLengths>? = null
+    /**
+     * The last few books measured (by id and whether note markers are read), shared with
+     * the reader so both count progress alike. Several, so going back and forth between
+     * books doesn't measure each again (slow for a long book).
+     */
+    private val measured = object : LinkedHashMap<Pair<Long, Boolean>, BookLengths>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<Long, Boolean>, BookLengths>) =
+            size > MEASURED_BOOKS
+    }
 
     /**
      * Paragraph lengths of book [bookId] (open in [reader]), measured once and kept for
-     * the last book asked about. Slow for a big book: call it off the main thread.
+     * the last few books asked about. Slow for a big book: call it off the main thread.
      */
     fun lengths(bookId: Long, reader: EpubReader): BookLengths {
-        measured?.takeIf { it.first == bookId }?.let { return it.second }
+        val key = bookId to skipNoteRefs()
+        synchronized(measured) { measured[key] }?.let { return it }
         val order = reader.book.readingOrder.map { it.index }.toSet()
         val lengths = BookLengths(
             Array(reader.book.chapters.size) { i ->
@@ -65,7 +73,7 @@ class BookPlayer(
                 }
             },
         )
-        measured = bookId to lengths
+        synchronized(measured) { measured[key] = lengths }
         return lengths
     }
 
@@ -264,5 +272,6 @@ class BookPlayer(
     private companion object {
         const val TAG = "BookPlayer"
         const val SAVE_EVERY_CHARS = 120
+        const val MEASURED_BOOKS = 6
     }
 }

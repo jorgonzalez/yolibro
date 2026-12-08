@@ -77,6 +77,9 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
 
     /** Paragraph lengths, for book progress by characters (as listening counts it); null until measured. */
     @Volatile private var lengths: BookLengths? = null
+
+    /** The saved place and its progress, as the library shows it: what the bar shows there until measured. */
+    private var savedPlace: Triple<Int, Int, Float>? = null
     private var book: EpubBook? = null
     private var loadJob: Job? = null
 
@@ -121,6 +124,7 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
                 app.database.books().markOpened(bookId, System.currentTimeMillis())
                 val saved = row.chapterIndex.takeIf { it in opened.book.chapters.indices }
                 charOffset = row.charOffset
+                if (saved != null) savedPlace = Triple(saved, row.paragraph, row.progress)
                 setBookmarkState(row.bookmarkChapter?.let { c -> row.bookmarkParagraph?.let { c to it } })
                 if (saved != null) show(saved, paragraph = row.paragraph, keepOffset = true) else show(nav!!.first)
                 followSpeech()
@@ -440,9 +444,13 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
         }
     }
 
-    /** How far through the book a place is: by characters once measured, else by chapters. */
-    private fun bookProgress(n: BookNavigation, chapter: Int, paragraph: Int, offset: Int): Float =
-        lengths?.fraction(chapter, paragraph, offset) ?: n.progress(chapter, paragraph, paragraphCount)
+    /** How far through the book a place is: by characters once measured, else the saved figure or by chapters. */
+    private fun bookProgress(n: BookNavigation, chapter: Int, paragraph: Int, offset: Int): Float {
+        lengths?.let { return it.fraction(chapter, paragraph, offset) }
+        // Still measuring: at the saved place, the library's figure, not a by-chapters guess.
+        savedPlace?.let { (c, p, progress) -> if (c == chapter && p == paragraph) return progress }
+        return n.progress(chapter, paragraph, paragraphCount)
+    }
 
     /**
      * Shows chapter [index] (a spine position), scrolled to [fragment] if given, or else
