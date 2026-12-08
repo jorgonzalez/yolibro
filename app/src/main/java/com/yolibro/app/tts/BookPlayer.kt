@@ -38,22 +38,29 @@ class BookPlayer(
     private class Open(val bookId: Long, val title: String, val language: String?, val reader: EpubReader, val cover: java.io.File?) {
         val nav = BookNavigation(reader.book)
 
-        /** Numbered paragraphs (title included) of each chapter read, for progress. */
-        val paragraphCounts = HashMap<Int, Int>()
-
         /** Paragraph lengths of every chapter, for book-wide progress; null until measured. */
         @Volatile var lengths: BookLengths? = null
     }
 
-    /** The last book measured (by id), shared with the reader so both count progress alike. */
-    @Volatile private var measured: Pair<Long, BookLengths>? = null
+    /**
+     * The last few books measured (by id, file, and whether note markers are read: a book
+     * that took the Kobo's copy keeps its id but is another file), shared with
+     * the reader so both count progress alike. Several, so going back and forth between
+     * books doesn't measure each again (slow for a long book).
+     */
+    private val measured = object : LinkedHashMap<List<Any>, BookLengths>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<List<Any>, BookLengths>) =
+            size > MEASURED_BOOKS
+    }
 
     /**
      * Paragraph lengths of book [bookId] (open in [reader]), measured once and kept for
-     * the last book asked about. Slow for a big book: call it off the main thread.
+     * the last few books asked about. Slow for a big book: call it off the main thread.
      */
     fun lengths(bookId: Long, reader: EpubReader): BookLengths {
-        measured?.takeIf { it.first == bookId }?.let { return it.second }
+        val f = reader.file
+        val key = listOf(bookId, f.path, f.length(), f.lastModified(), skipNoteRefs())
+        synchronized(measured) { measured[key] }?.let { return it }
         val order = reader.book.readingOrder.map { it.index }.toSet()
         val lengths = BookLengths(
             Array(reader.book.chapters.size) { i ->
@@ -68,7 +75,7 @@ class BookPlayer(
                 }
             },
         )
-        measured = bookId to lengths
+        synchronized(measured) { measured[key] = lengths }
         return lengths
     }
 
@@ -194,7 +201,6 @@ class BookPlayer(
         val title = c.title.orEmpty()
         val readable = ArticleHtml.readable(o.reader.chapterBody(chapter), title, skipNoteRefs())
         if (title.isBlank() && readable.paragraphs.isEmpty()) return false
-        synchronized(lock) { o.paragraphCounts[chapter] = readable.paragraphs.size + 1 }
         val chapterName = o.nav.title(chapter)
         speaker.play(
             articleId = o.bookId,
@@ -219,7 +225,7 @@ class BookPlayer(
             // The timer's last chapter: stop, ready to start the next one next time.
             val next = o.nav.next(chapter)
             if (next != null) {
-                runBlocking { db.books().savePosition(o.bookId, next, 0, 0, bookProgress(o, next, 0, 0)) }
+                runBlocking { db.books().savePosition(o.bookId, next, 0, 0, o.lengths?.fraction(next, 0, 0)) }
                 return false
             }
         }
@@ -261,16 +267,13 @@ class BookPlayer(
         val chapter = p.chapter ?: return
         if (p.status == ArticleSpeaker.Status.IDLE) return
         val o = synchronized(lock) { open }?.takeIf { it.bookId == id } ?: return
-        val count = synchronized(lock) { o.paragraphCounts[chapter] } ?: 0
-        db.books().savePosition(id, chapter, p.paragraph, p.offset, bookProgress(o, chapter, p.paragraph, p.offset, count))
+        // Not measured yet: keep the saved progress rather than a by-chapters guess.
+        db.books().savePosition(id, chapter, p.paragraph, p.offset, o.lengths?.fraction(chapter, p.paragraph, p.offset))
     }
-
-    /** How far through the book a place is: by characters once measured, else by chapters. */
-    private fun bookProgress(o: Open, chapter: Int, paragraph: Int, offset: Int, count: Int = 1): Float =
-        o.lengths?.fraction(chapter, paragraph, offset) ?: o.nav.progress(chapter, paragraph, count)
 
     private companion object {
         const val TAG = "BookPlayer"
         const val SAVE_EVERY_CHARS = 120
+        const val MEASURED_BOOKS = 6
     }
 }

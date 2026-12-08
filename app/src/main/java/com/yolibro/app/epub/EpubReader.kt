@@ -26,7 +26,7 @@ import java.util.zip.ZipFile
  *
  * Throws [EpubException] when the file isn't a usable EPUB or is DRM-protected.
  */
-class EpubReader(file: File) : Closeable {
+class EpubReader(val file: File) : Closeable {
 
     private val zip: ZipFile = try {
         ZipFile(file)

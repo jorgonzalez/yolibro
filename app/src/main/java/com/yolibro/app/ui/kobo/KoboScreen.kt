@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yolibro.app.data.Book
 import com.yolibro.app.kobo.KoboPlaces
+import com.yolibro.app.text.Percent
 import com.yolibro.app.text.SearchText
 
 /**
@@ -408,7 +409,7 @@ private fun DifferenceRow(
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(d.book.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Place("Kobo", d.koboSpot?.let(::spotText) ?: "not opened", d.koboAt, if (d.kobo.finished) "finished" else "${d.kobo.percentRead}%")
-        Place("yolibro", d.yolibroSpot?.let(::spotText) ?: "the beginning", d.yolibroAt, "${(d.book.progress * 100).toInt()}%")
+        Place("yolibro", d.yolibroSpot?.let(::spotText) ?: "the beginning", d.yolibroAt, Percent.label(d.book.progress))
         val options = buildList {
             if (d.koboPlace != null) add(KoboViewModel.Direction.TO_YOLIBRO to "Kobo → yolibro")
             if (writeToKobo) add(KoboViewModel.Direction.TO_KOBO to "yolibro → Kobo")
