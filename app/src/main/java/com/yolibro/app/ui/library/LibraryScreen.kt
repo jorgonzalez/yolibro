@@ -75,12 +75,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yolibro.app.data.Book
 import com.yolibro.app.data.decodeCover
+import com.yolibro.app.text.Percent
 import com.yolibro.app.ui.components.ConfirmDialog
 import com.yolibro.app.ui.components.EmptyState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import kotlin.math.roundToInt
 
 /**
  * The book collection: covers, titles, authors and how far each book has been read,
@@ -352,7 +352,7 @@ private const val NEW = "New"
 internal fun progressLabel(book: Book): String = when {
     book.lastOpenedAt == null && book.progress == 0f -> NEW
     book.progress >= 0.995f -> "Finished"
-    else -> "${(book.progress * 100).roundToInt()}%"
+    else -> Percent.label(book.progress)
 }
 
 private val COVER_W = 56.dp

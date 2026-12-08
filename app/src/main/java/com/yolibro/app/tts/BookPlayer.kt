@@ -38,9 +38,6 @@ class BookPlayer(
     private class Open(val bookId: Long, val title: String, val language: String?, val reader: EpubReader, val cover: java.io.File?) {
         val nav = BookNavigation(reader.book)
 
-        /** Numbered paragraphs (title included) of each chapter read, for progress. */
-        val paragraphCounts = HashMap<Int, Int>()
-
         /** Paragraph lengths of every chapter, for book-wide progress; null until measured. */
         @Volatile var lengths: BookLengths? = null
     }
@@ -194,7 +191,6 @@ class BookPlayer(
         val title = c.title.orEmpty()
         val readable = ArticleHtml.readable(o.reader.chapterBody(chapter), title, skipNoteRefs())
         if (title.isBlank() && readable.paragraphs.isEmpty()) return false
-        synchronized(lock) { o.paragraphCounts[chapter] = readable.paragraphs.size + 1 }
         val chapterName = o.nav.title(chapter)
         speaker.play(
             articleId = o.bookId,
@@ -219,7 +215,7 @@ class BookPlayer(
             // The timer's last chapter: stop, ready to start the next one next time.
             val next = o.nav.next(chapter)
             if (next != null) {
-                runBlocking { db.books().savePosition(o.bookId, next, 0, 0, bookProgress(o, next, 0, 0)) }
+                runBlocking { db.books().savePosition(o.bookId, next, 0, 0, o.lengths?.fraction(next, 0, 0)) }
                 return false
             }
         }
@@ -261,13 +257,9 @@ class BookPlayer(
         val chapter = p.chapter ?: return
         if (p.status == ArticleSpeaker.Status.IDLE) return
         val o = synchronized(lock) { open }?.takeIf { it.bookId == id } ?: return
-        val count = synchronized(lock) { o.paragraphCounts[chapter] } ?: 0
-        db.books().savePosition(id, chapter, p.paragraph, p.offset, bookProgress(o, chapter, p.paragraph, p.offset, count))
+        // Not measured yet: keep the saved progress rather than a by-chapters guess.
+        db.books().savePosition(id, chapter, p.paragraph, p.offset, o.lengths?.fraction(chapter, p.paragraph, p.offset))
     }
-
-    /** How far through the book a place is: by characters once measured, else by chapters. */
-    private fun bookProgress(o: Open, chapter: Int, paragraph: Int, offset: Int, count: Int = 1): Float =
-        o.lengths?.fraction(chapter, paragraph, offset) ?: o.nav.progress(chapter, paragraph, count)
 
     private companion object {
         const val TAG = "BookPlayer"

@@ -13,6 +13,7 @@ import com.yolibro.app.epub.EpubBook
 import com.yolibro.app.epub.EpubException
 import com.yolibro.app.epub.EpubReader
 import com.yolibro.app.epub.TocEntry
+import com.yolibro.app.text.Percent
 import com.yolibro.app.text.TextSearch
 import com.yolibro.app.tts.ArticleSpeaker
 import com.yolibro.app.tts.ProgressScope
@@ -124,6 +125,8 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
                 if (saved != null) show(saved, paragraph = row.paragraph, keepOffset = true) else show(nav!!.first)
                 followSpeech()
                 lengths = withContext(Dispatchers.Default) { app.bookPlayer.lengths(bookId, opened) }
+                // The place saved on opening had no progress yet: save it measured.
+                if (pageReady && !readingThisBook()) savePosition()
             } catch (e: EpubException) {
                 _state.update { it.copy(loading = false, error = e.message) }
             } catch (e: Exception) {
@@ -280,7 +283,7 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
             val p = app.bookPlayer.progress(scope)
             if (p != null && p.total > 0) {
                 val left = SpokenTime.millis(p.total - p.done, rate)
-                return p.fraction to "${(p.fraction * 100).toInt()}% · ${SpokenTime.leftLabel(left)}"
+                return p.fraction to "${Percent.label(p.fraction)} · ${SpokenTime.leftLabel(left)}"
             }
         }
         val s = state.value
@@ -288,9 +291,10 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
         val top = s.topParagraph.coerceAtLeast(0)
         val f = when (scope) {
             ProgressScope.CHAPTER -> if (paragraphCount <= 0) 0f else (top.toFloat() / paragraphCount).coerceIn(0f, 1f)
-            ProgressScope.BOOK -> bookProgress(n, s.chapter, top, 0)
+            // The saved place keeps its offset into the paragraph, so the bar matches the library.
+            ProgressScope.BOOK -> bookProgress(n, s.chapter, top, if (top == paragraph) charOffset else 0)
         }
-        return f to "${(f * 100).toInt()}%"
+        return f to Percent.label(f)
     }
 
     /** The progress bar was tapped or dragged to [fraction] while listening. */
@@ -429,7 +433,8 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
         val chapter = state.value.chapter
         val at = paragraph
         val offset = charOffset
-        val progress = bookProgress(n, chapter, at, offset)
+        // Not measured yet: keep the saved progress rather than a by-chapters guess.
+        val progress = lengths?.fraction(chapter, at, offset)
         app.appScope.launch {
             app.database.books().savePosition(bookId, chapter, at, offset, progress)
         }

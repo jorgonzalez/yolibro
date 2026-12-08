@@ -24,15 +24,15 @@ interface BookDao {
     @Query("UPDATE books SET lastOpenedAt = :at WHERE id = :id")
     suspend fun markOpened(id: Long, at: Long)
 
-    /** Saves the place; [Book.positionAt] becomes now if the chapter or paragraph changed. */
+    /** Saves the place (a null [progress] keeps the saved one); [Book.positionAt] becomes now if the chapter or paragraph changed. */
     @Query(
         "UPDATE books SET " +
             "positionAt = CASE WHEN chapterIndex != :chapter OR paragraph != :paragraph " +
             "THEN CAST(strftime('%s', 'now') AS INTEGER) * 1000 ELSE positionAt END, " +
             "chapterIndex = :chapter, paragraph = :paragraph, charOffset = :charOffset, " +
-            "progress = :progress WHERE id = :id",
+            "progress = COALESCE(:progress, progress) WHERE id = :id",
     )
-    suspend fun savePosition(id: Long, chapter: Int, paragraph: Int, charOffset: Int, progress: Float)
+    suspend fun savePosition(id: Long, chapter: Int, paragraph: Int, charOffset: Int, progress: Float?)
 
     /** The place taken from elsewhere (a Kobo), with when it was reached there. */
     @Query(
