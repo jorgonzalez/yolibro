@@ -8,8 +8,10 @@ Every build records its commit id; both show under About in Options.
 ## Unreleased
 
 - The library and the reader now show the same percentage for a book. The library
-  rounded (27%) where the reader cut off (26%), and opening a book could briefly save
-  a rougher figure, counted in chapters, before the book was measured.
+  rounded (27%) where the reader cut off (26%); a place taken from the Kobo kept the
+  Kobo's own percentage (30% in the library for a page the reader counts as 24%);
+  and opening a book could briefly show or save a rougher figure, counted in
+  chapters, before the book was measured.
 - Read aloud: the first word of a paragraph was sometimes cut off in books with lots
   of short paragraphs, such as dialogue or word lists. The voice now prepares about
   a minute of text ahead, not just the next two pieces, so it no longer runs out.

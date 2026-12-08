@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.yolibro.app.YoLibroApp
 import com.yolibro.app.data.Book
 import com.yolibro.app.data.Library
+import com.yolibro.app.epub.EpubReader
 import com.yolibro.app.kobo.Kepub
 import com.yolibro.app.kobo.KoboBook
 import com.yolibro.app.kobo.KoboDevice
@@ -175,7 +176,8 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
                 when (direction) {
                     Direction.TO_YOLIBRO -> d.koboPlace?.let { p ->
                         stopReading(d.book.id)
-                        books.takePosition(d.book.id, p.chapter, p.paragraph, d.kobo.percentRead / 100f, d.koboAt ?: System.currentTimeMillis())
+                        val progress = progressAt(d.book, p.chapter, p.paragraph) ?: (d.kobo.percentRead / 100f)
+                        books.takePosition(d.book.id, p.chapter, p.paragraph, progress, d.koboAt ?: System.currentTimeMillis())
                         toYolibro++
                     }
                     Direction.TO_KOBO -> if (app.settings.koboWrite.value) {
@@ -406,7 +408,8 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
                 null
             } ?: return@withContext false
             val books = app.database.books()
-            books.takePosition(book.id, place.chapter, place.paragraph, k.percentRead / 100f, koboTime)
+            val progress = progressAt(book, place.chapter, place.paragraph) ?: (k.percentRead / 100f)
+            books.takePosition(book.id, place.chapter, place.paragraph, progress, koboTime)
             books.markOpened(book.id, koboTime)
             true
         }
@@ -430,6 +433,19 @@ class KoboViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** The book's file is about to change: stop reading it aloud first. */
+    /**
+     * How far through [book] a place is, counted as the library and the reader count it
+     * (characters), not the Kobo's own percentage, which counts differently (30% on the
+     * Kobo was 24% here). Null if the book can't be measured.
+     */
+    private suspend fun progressAt(book: Book, chapter: Int, paragraph: Int): Float? = withContext(Dispatchers.IO) {
+        try {
+            EpubReader(app.bookFiles.bookFile(book)).use { app.bookPlayer.lengths(book.id, it).fraction(chapter, paragraph) }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     private fun stopReading(bookId: Long) {
         if (app.speaker.state.value.isActive && app.speaker.state.value.articleId == bookId) app.speaker.stop()
     }

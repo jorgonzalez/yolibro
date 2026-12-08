@@ -43,12 +43,13 @@ class BookPlayer(
     }
 
     /**
-     * The last few books measured (by id and whether note markers are read), shared with
+     * The last few books measured (by id, file, and whether note markers are read: a book
+     * that took the Kobo's copy keeps its id but is another file), shared with
      * the reader so both count progress alike. Several, so going back and forth between
      * books doesn't measure each again (slow for a long book).
      */
-    private val measured = object : LinkedHashMap<Pair<Long, Boolean>, BookLengths>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<Long, Boolean>, BookLengths>) =
+    private val measured = object : LinkedHashMap<List<Any>, BookLengths>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<List<Any>, BookLengths>) =
             size > MEASURED_BOOKS
     }
 
@@ -57,7 +58,8 @@ class BookPlayer(
      * the last few books asked about. Slow for a big book: call it off the main thread.
      */
     fun lengths(bookId: Long, reader: EpubReader): BookLengths {
-        val key = bookId to skipNoteRefs()
+        val f = reader.file
+        val key = listOf(bookId, f.path, f.length(), f.lastModified(), skipNoteRefs())
         synchronized(measured) { measured[key] }?.let { return it }
         val order = reader.book.readingOrder.map { it.index }.toSet()
         val lengths = BookLengths(
