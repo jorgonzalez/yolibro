@@ -22,6 +22,8 @@ class ArticleSpeaker(
     private val enabledLanguages: () -> Set<String> = { TtsLanguages.DEFAULT_ENABLED },
     /** Silence between paragraphs, in ms (Options); applies from the next (re)start. */
     private val paragraphPauseMs: () -> Int = { 0 },
+    /** Whether quotes are read in a slightly higher voice (Options → Quotes). */
+    private val quoteVoice: () -> Boolean = { false },
 ) {
 
     enum class Status { IDLE, PREPARING, SPEAKING, PAUSED }
@@ -553,20 +555,23 @@ class ArticleSpeaker(
         Log.d(TAG, "Reading part ${first + 1}/${chunks.size} from character $start of ${chunks[first].length}")
         val pause = paragraphPauseMs()
         val language = _state.value.language
+        val quoted = quoteVoice()
         // Pieces of a few sentences (the first one short, so the voice starts soon), with a
-        // breath after each paragraph.
-        val parts = (first until chunks.size).flatMap { i ->
+        // breath after each paragraph; cut at quotes when they get their own voice.
+        val runs = (first until chunks.size).flatMap { i ->
             val text = chunks[i]
             val starts = SpeechText.pieceStarts(text, if (i == first) start else 0, FIRST_PIECE, PIECE)
-            starts.mapIndexed { j, from ->
+            val quotes = if (quoted) SpeechText.quotes(text) else emptyList()
+            starts.flatMapIndexed { j, from ->
                 val end = starts.getOrElse(j + 1) { text.length }
-                val last = j == starts.lastIndex
-                SpeechAudio.Part(
-                    i, from, SpeechText.forSpeech(text.substring(from, end), language),
-                    if (last) SpeechText.pauseAfter(chunkParagraph, i, pause).toLong() else 0L,
-                )
+                val pauseAfter = if (j == starts.lastIndex) SpeechText.pauseAfter(chunkParagraph, i, pause).toLong() else 0L
+                val cuts = SpeechText.splitAtQuotes(from, end, quotes)
+                cuts.mapIndexed { k, (s, e, q) ->
+                    Run(i, s, SpeechText.forSpeech(text.substring(s, e), language), q, if (k == cuts.lastIndex) pauseAfter else 0L)
+                }
             }
-        }.filter { it.text.isNotBlank() }
+        }
+        val parts = withQuoteVoice(runs)
         if (parts.isEmpty()) {
             finished()
             return
@@ -574,9 +579,40 @@ class ArticleSpeaker(
         // QUEUE_FLUSH drops anything an earlier run still had queued.
         engine.stop()
         audio.start(run, parts) { part, file ->
+            // The engine takes the pitch with each request, so quotes can have their own.
+            engine.setPitch(part.pitch)
             engine.synthesizeToFile(part.text, null, file, part.id(run)) == TextToSpeech.SUCCESS
         }
         _state.update { at(it.copy(status = Status.SPEAKING), first, start) }
+    }
+
+    /** Text of chunk [index] from character [from], all quoted or all not, then [pauseMs] of silence. */
+    private data class Run(val index: Int, val from: Int, val text: String, val quoted: Boolean, val pauseMs: Long)
+
+    /**
+     * [runs] as parts for the engine, blank ones left out (their pause goes to the part
+     * before). Quotes are read a little higher ([QUOTE_PITCH]), with a short pause
+     * ([QUOTE_PAUSE_MS]) before and after them, as when a person reads aloud.
+     */
+    private fun withQuoteVoice(runs: List<Run>): List<SpeechAudio.Part> {
+        val kept = mutableListOf<Run>()
+        for (r in runs) {
+            if (r.text.isNotBlank()) {
+                kept += r
+            } else if (kept.isNotEmpty()) {
+                val last = kept.removeAt(kept.lastIndex)
+                kept += last.copy(pauseMs = maxOf(last.pauseMs, r.pauseMs))
+            }
+        }
+        return kept.mapIndexed { k, r ->
+            val nextQuoted = kept.getOrNull(k + 1)?.quoted == true
+            val quotePause = if (r.quoted || nextQuoted) QUOTE_PAUSE_MS else 0L
+            SpeechAudio.Part(
+                r.index, r.from, r.text,
+                pauseAfterMs = maxOf(r.pauseMs, quotePause),
+                pitch = if (r.quoted) QUOTE_PITCH else 1f,
+            )
+        }
     }
 
     /** [s] positioned at character [offset] of chunk [index]. */
@@ -610,6 +646,10 @@ class ArticleSpeaker(
         /** Characters in the first piece made into audio after a (re)start, and in the others. */
         const val FIRST_PIECE = 1
         const val PIECE = 400
+        /** The voice's pitch for quotes, when they get their own voice (1 = normal). */
+        const val QUOTE_PITCH = 1.2f
+        /** Silence before and after a quote, in ms. */
+        const val QUOTE_PAUSE_MS = 200L
         const val KEY_LANG_PREFIX = "lang:"
     }
 

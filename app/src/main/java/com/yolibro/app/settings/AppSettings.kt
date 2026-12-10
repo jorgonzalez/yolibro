@@ -125,6 +125,16 @@ class AppSettings(context: Context) {
         prefs.edit().putBoolean(KEY_READ_NOTE_REFS, on).apply()
     }
 
+    private val _quoteVoice = MutableStateFlow(prefs.getBoolean(KEY_QUOTE_VOICE, false))
+
+    /** Whether quotes are read aloud in a slightly higher voice, with a short pause around them; off by default. */
+    val quoteVoice: StateFlow<Boolean> = _quoteVoice.asStateFlow()
+
+    fun setQuoteVoice(on: Boolean) {
+        _quoteVoice.value = on
+        prefs.edit().putBoolean(KEY_QUOTE_VOICE, on).apply()
+    }
+
     private val _librarySort = MutableStateFlow(
         LibrarySort.entries.firstOrNull { it.name == prefs.getString(KEY_LIBRARY_SORT, null) } ?: LibrarySort.RECENT
     )
@@ -198,6 +208,7 @@ class AppSettings(context: Context) {
         const val KEY_PARAGRAPH_PAUSE = "paragraph_pause_ms"
         const val KEY_PROGRESS_SCOPE = "progress_scope"
         const val KEY_READ_NOTE_REFS = "read_note_refs"
+        const val KEY_QUOTE_VOICE = "quote_voice"
         const val KEY_BOOK_BAR = "book_bar"
         const val KEY_COVER_WHILE_LISTENING = "cover_while_listening"
         const val KEY_KOBO_FOLDER = "kobo_folder"

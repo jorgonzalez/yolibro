@@ -104,6 +104,8 @@ fun OptionsScreen(
     onSetKoboWrite: (Boolean) -> Unit,
     readNoteRefs: Boolean,
     onSetReadNoteRefs: (Boolean) -> Unit,
+    quoteVoice: Boolean,
+    onSetQuoteVoice: (Boolean) -> Unit,
     readerTheme: ReaderTheme,
     onSetReaderTheme: (ReaderTheme) -> Unit,
     readerFont: ReaderFont,
@@ -214,6 +216,28 @@ fun OptionsScreen(
                         label = { Text(ParagraphPause.label(ms), maxLines = 1, style = MaterialTheme.typography.labelSmall) },
                     )
                 }
+            }
+
+            HorizontalDivider(Modifier.padding(top = 16.dp))
+            SectionTitle("Quotes")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = quoteVoice, role = Role.Switch, onValueChange = onSetQuoteVoice)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Quotes in a higher voice", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "When reading aloud, text between quotation marks (“ ”, « », „ “, ‘ ’) is " +
+                            "read a little higher, with a short pause before and after, so quotes and " +
+                            "dialogue stand out. Dialogue marked with dashes (—) isn't changed.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = quoteVoice, onCheckedChange = null, modifier = Modifier.padding(start = 16.dp))
             }
 
             HorizontalDivider(Modifier.padding(top = 16.dp))

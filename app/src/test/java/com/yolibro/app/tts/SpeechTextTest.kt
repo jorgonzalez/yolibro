@@ -266,4 +266,43 @@ class SpeechTextTest {
         )
         assertEquals("Wait... and see", SpeechText.forSpeech("Wait... and see", "en"))
     }
+
+    @Test
+    fun findsQuotes() {
+        val text = "Su “total rechazo” a la orden. «Es el camino equivocado» y \"lo diremos\". " +
+            "Er sagte „Guten Tag“ und »Auf Wiedersehen«. Un “…” vacío y un “abierto"
+        assertEquals(
+            listOf("“total rechazo”", "«Es el camino equivocado»", "\"lo diremos\"", "„Guten Tag“", "»Auf Wiedersehen«"),
+            SpeechText.quotes(text).map { text.substring(it) },
+        )
+    }
+
+    @Test
+    fun singleQuotesSkipApostrophes() {
+        val text = "‘I don’t know,’ said Crowley. ‘It’s the dogs’ dinner.’ Aziraphale’s ‘ineffable’ plan."
+        // A plural possessive (dogs’) ends a quote early: rare, accepted.
+        assertEquals(
+            listOf("‘I don’t know,’", "‘It’s the dogs’", "‘ineffable’"),
+            SpeechText.quotes(text).map { text.substring(it) },
+        )
+    }
+
+    @Test
+    fun splitsAPieceAtItsQuotes() {
+        val text = "Dijo: “no vamos a parar nunca”, y se fue."
+        val q = SpeechText.quotes(text)
+        val runs = SpeechText.splitAtQuotes(0, text.length, q).map { (s, e, quoted) -> text.substring(s, e) to quoted }
+        assertEquals(
+            listOf("Dijo: " to false, "“no vamos a parar nunca”" to true, ", y se fue." to false),
+            runs,
+        )
+        // A piece that starts inside the quote (e.g. resuming mid-quote) keeps it quoted.
+        val from = text.indexOf("parar")
+        assertEquals(
+            listOf("parar nunca”" to true, ", y se fue." to false),
+            SpeechText.splitAtQuotes(from, text.length, q).map { (s, e, quoted) -> text.substring(s, e) to quoted },
+        )
+        // No quotes: the piece stays whole.
+        assertEquals(listOf(Triple(3, 9, false)), SpeechText.splitAtQuotes(3, 9, emptyList()))
+    }
 }
