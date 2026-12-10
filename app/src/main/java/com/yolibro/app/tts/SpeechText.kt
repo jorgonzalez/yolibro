@@ -11,7 +11,15 @@ object SpeechText {
      */
     fun guessLanguage(text: String): String? = LanguageGuess.guess(text, setOf("es", "en"))
 
-    private val SENTENCE_END = Regex("(?<=[.!?…»”\"])\\s+")
+    /** Where a sentence ends: after . ! ? … or a closing quote, but not after an initial ([INITIAL_DOT]). */
+    private val SENTENCE_END = Regex("(?<=[.!?…»”\"])(?<!(?:^|[\\s“\"«(])\\p{Lu}\\.)\\s+")
+
+    /**
+     * The dot of an initial in a name: the "W." of "George W. Bush", each of
+     * "J. R. R. Tolkien" (a single capital letter after a space or an opening quote, a
+     * dot, then a capital). Not the end of "B.C." or "72'W.", which can end a sentence.
+     */
+    private val INITIAL_DOT = Regex("(?<=(?:^|[\\s“\"«(])\\p{Lu})\\.(?=\\s+\\p{Lu})")
 
     /**
      * Titles and similar abbreviations whose full stop doesn't end a sentence ("Mr.
@@ -55,12 +63,13 @@ object SpeechText {
      * [text] as handed to the voice in [language]: in English, the full stop after a title
      * before a name ("Mr. Deckard") becomes a space, so the voice reads "Mister Deckard"
      * without stopping as if a sentence ended; in every language, capital words that
-     * read as words are said, not spelled (see [sayCapitals]). Same length as [text],
+     * read as words are said, not spelled (see [sayCapitals]), and the dot after an
+     * initial ("George W. Bush") is dropped, so there's no pause there. Same length as [text],
      * so the offsets the engine reports still point into the text on screen.
      */
     fun forSpeech(text: String, language: String): String {
         val titled = if (language.substringBefore('-') != "en") text else SPOKEN_TITLES.replace(text) { "${it.groupValues[1]} " }
-        return sayCapitals(titled)
+        return sayCapitals(titled).replace(INITIAL_DOT, " ")
     }
 
     /**

@@ -238,4 +238,23 @@ class SpeechTextTest {
         val text = "Los ministros de la OTAN y la UNESCO, según AEMET. ÉL DIJO QUE NO."
         assertEquals(text.length, SpeechText.forSpeech(text, "es").length)
     }
+
+    @Test
+    fun initialsDontEndASentence() {
+        val text = "George W. Bush met J. R. R. Tolkien fans. Then he left."
+        assertEquals(listOf(0, text.indexOf("Then")), SpeechText.sentenceStarts(text))
+        assertEquals("George W  Bush met J  R  R  Tolkien fans. Then he left.", SpeechText.forSpeech(text, "de"))
+        assertEquals("Mr  J  Smith came.", SpeechText.forSpeech("Mr. J. Smith came.", "en"))
+        assertEquals("“A  J  Crowley.”", SpeechText.forSpeech("“A. J. Crowley.”", "en"))
+    }
+
+    @Test
+    fun capitalsBeforeADotStillEndASentence() {
+        val text = "It joined the USA. Then NATO."
+        assertEquals(listOf(0, text.indexOf("Then")), SpeechText.sentenceStarts(text))
+        assertEquals("It joined the USA. Then Nato.", SpeechText.forSpeech(text, "en"))
+        val dated = "It was 3760 B.C. Greek scholars said 72'W. First Mate."
+        assertEquals(listOf(0, dated.indexOf("Greek"), dated.indexOf("First")), SpeechText.sentenceStarts(dated))
+        assertEquals(dated, SpeechText.forSpeech(dated, "en"))
+    }
 }

@@ -7,6 +7,7 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Read aloud no longer pauses after an initial in a name, as in "George W. Bush".
 - Read aloud says words in capitals, such as NATO, UNESCO or STRASSE, as words
   instead of spelling them out letter by letter. Ones that can't be said as a word,
   like HTML or PSOE, and short ones like USA are still spelled. Shouted lines in
