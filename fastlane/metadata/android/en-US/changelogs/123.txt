@@ -1,0 +1,2 @@
+- Read aloud: no more cut-off first words in books with short paragraphs; words in capitals said as words when they can be (NATO, shouted lines) and spelled when not (HTML, USA); no pause after initials ("A. J. Crowley"); "[...]" marks skipped.
+- The library and the reader show the same percentage for a book, also for places taken from a Kobo.

@@ -7,6 +7,8 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+## 0.6.2 - 2026-12-10 (build 123)
+
 - Read aloud skips the "[...]" and "(...)" that mark text cut from a quote.
 - Read aloud no longer pauses after an initial in a name, as in "George W. Bush".
 - Read aloud says words in capitals, such as NATO, UNESCO or STRASSE, as words

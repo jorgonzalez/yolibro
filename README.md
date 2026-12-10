@@ -60,7 +60,7 @@ close it and open it again.
 
 ## Current state
 
-This is in version 0.6.1:
+This is in version 0.6.2:
 
 - Options: book text size, page (dark, sepia, light), font (sans, serif) and line spacing,
   with a live preview; the read-aloud languages
