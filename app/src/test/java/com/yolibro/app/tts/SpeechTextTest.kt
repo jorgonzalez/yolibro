@@ -198,4 +198,44 @@ class SpeechTextTest {
         assertEquals(listOf(20, 43), SpeechText.pieceStarts(text, 20, 1, 100).take(2))
         assertEquals(listOf(0), SpeechText.pieceStarts("No breaks at all", 0, 1, 10))
     }
+
+    @Test
+    fun sayableCapitalWordsAreNotSpelled() {
+        assertEquals(
+            "Yaml, the Nato summit, Unesco, Covid-19, the Erte, Nasa.",
+            SpeechText.forSpeech("YAML, the NATO summit, UNESCO, COVID-19, the ERTE, NASA.", "en"),
+        )
+        assertEquals("Die Strasse, Schwarz.", SpeechText.forSpeech("Die STRASSE, SCHWARZ.", "de"))
+        assertEquals("Supernatural Beings", SpeechText.forSpeech("SUPERNATURAL BEINGS", "en"))
+        assertEquals("a Beings fan", SpeechText.forSpeech("a BEINGS fan", "en"))
+    }
+
+    @Test
+    fun unsayableOrShortCapitalWordsStay() {
+        val text = "HTML, HTTPS, PSOE, ASML, RTVE, IEEE, XVIII, USA, FBI and BBVA."
+        assertEquals(text, SpeechText.forSpeech(text, "es"))
+        assertEquals("NATOs", SpeechText.forSpeech("NATOs", "en"))
+    }
+
+    @Test
+    fun shoutedLinesAreSaidAsWords() {
+        // Death's lines in Good Omens: every word of 2+ letters, even short or clumped ones.
+        assertEquals(
+            "We Have Great Faith In You, Crowley. Strength, I Hasn't.",
+            SpeechText.forSpeech("WE HAVE GREAT FAITH IN YOU, CROWLEY. STRENGTH, I HASN'T.", "en"),
+        )
+        assertEquals(
+            "I Do Not Understand, he said. Chapter Six. Hell's Angels.",
+            SpeechText.forSpeech("I DO NOT UNDERSTAND, he said. CHAPTER SIX. HELL'S ANGELS.", "en"),
+        )
+        // Acronyms apart, or together but not words, aren't a shouted line.
+        assertEquals("the USA and FBI agree", SpeechText.forSpeech("the USA and FBI agree", "en"))
+        assertEquals("the FBI CIA deal", SpeechText.forSpeech("the FBI CIA deal", "en"))
+    }
+
+    @Test
+    fun capitalWordsKeepTheLength() {
+        val text = "Los ministros de la OTAN y la UNESCO, según AEMET. ÉL DIJO QUE NO."
+        assertEquals(text.length, SpeechText.forSpeech(text, "es").length)
+    }
 }

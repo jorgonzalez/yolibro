@@ -54,11 +54,92 @@ object SpeechText {
     /**
      * [text] as handed to the voice in [language]: in English, the full stop after a title
      * before a name ("Mr. Deckard") becomes a space, so the voice reads "Mister Deckard"
-     * without stopping as if a sentence ended. Same length as [text], so the offsets the
-     * engine reports still point into the text on screen.
+     * without stopping as if a sentence ended; in every language, capital words that
+     * read as words are said, not spelled (see [sayCapitals]). Same length as [text],
+     * so the offsets the engine reports still point into the text on screen.
      */
-    fun forSpeech(text: String, language: String): String =
-        if (language.substringBefore('-') != "en") text else SPOKEN_TITLES.replace(text) { "${it.groupValues[1]} " }
+    fun forSpeech(text: String, language: String): String {
+        val titled = if (language.substringBefore('-') != "en") text else SPOKEN_TITLES.replace(text) { "${it.groupValues[1]} " }
+        return sayCapitals(titled)
+    }
+
+    /**
+     * Voices spell out words in capitals ("N-A-T-O"). Capital words that read as a word
+     * become "Nato", "Unesco", "Strasse"; ones that don't ("HTML", "PSOE", "ASML") and
+     * short ones ("USA", "FBI") stay spelled. Inside a shouted line, a run of 2+ capital
+     * words that mostly read as words ("WE HAVE GREAT FAITH IN YOU, CROWLEY"), every
+     * word of 2+ letters is read as a word. Keeps the length of [text].
+     */
+    private fun sayCapitals(text: String): String {
+        val words = CAPS_WORD.findAll(text).toList()
+        if (words.isEmpty()) return text
+        val shouted = BooleanArray(words.size)
+        var runStart = 0
+        for (i in 1..words.size) {
+            val joined = i < words.size &&
+                text.substring(words[i - 1].range.last + 1, words[i].range.first).none { it.isLetter() }
+            if (joined) continue
+            if (i - runStart >= SHOUT_WORDS && mostlySayable(words.subList(runStart, i))) {
+                for (k in runStart until i) shouted[k] = true
+            }
+            runStart = i
+        }
+        val out = StringBuilder(text)
+        words.forEachIndexed { i, m ->
+            val w = m.value
+            val letters = w.count { it.isLetter() }
+            val say = if (shouted[i]) letters >= 2 else letters >= 4 && w.all { it.isLetter() } && sayable(w)
+            if (!say) return@forEachIndexed
+            val lower = w[0] + w.substring(1).lowercase(Locale.ROOT)
+            if (lower.length == w.length) out.replace(m.range.first, m.range.last + 1, lower)
+        }
+        return out.toString()
+    }
+
+    /**
+     * Whether a run of capital words is a shouted line rather than a list of acronyms
+     * ("HTML, HTTPS, PSOE"): at least half its words of 4+ letters read as words.
+     */
+    private fun mostlySayable(run: List<MatchResult>): Boolean {
+        val long = run.map { it.value }.filter { w -> w.length >= 4 && w.all { it.isLetter() } }
+        return long.isNotEmpty() && long.count { sayable(it) } * 2 >= long.size
+    }
+
+    /** A word in capitals, apostrophes inside it included ("HASN'T"). */
+    private val CAPS_WORD = Regex("(?<![\\p{L}\\p{N}])\\p{Lu}+(?:['’]\\p{Lu}+)*(?![\\p{L}\\p{N}])")
+    private const val SHOUT_WORDS = 2
+    private const val VOWELS = "AEIOUÁÉÍÓÚÀÈÌÒÙÂÊÎÔÛÄËÏÖÜY"
+
+    /** Consonants a word can start with, in English, Spanish and German. */
+    private val ONSETS = setOf(
+        "BL", "BR", "CH", "CL", "CR", "DR", "FL", "FR", "GL", "GN", "GR", "KL", "KN", "KR",
+        "PF", "PH", "PL", "PR", "SC", "SH", "SK", "SL", "SM", "SN", "SP", "ST", "SW", "TH",
+        "TR", "TW", "WH", "WR", "ZW", "CHR", "PFL", "PFR", "PHR", "SCH", "SCR", "SHR", "SPL",
+        "SPR", "STR", "THR", "SCHL", "SCHM", "SCHN", "SCHR", "SCHW",
+    )
+
+    /**
+     * Whether a capital word reads as a word: it has vowels and consonants, starts
+     * with a consonant cluster words can start with, and after that never has three
+     * vowels or three consonants in a row (four in words of 6+ letters: "BEINGS",
+     * "UNDERSTAND").
+     */
+    private fun sayable(w: String): Boolean {
+        val lead = w.takeWhile { it !in VOWELS }
+        if (lead.length >= 2 && lead !in ONSETS) return false
+        val vowel = w.substring(lead.length).map { it in VOWELS }
+        if (vowel.none { !it } && lead.isEmpty()) return false // all vowels: "IEEE"
+        if (vowel.isEmpty()) return false // no vowel: "HTML"
+        val tooMany = if (w.length >= 6) 4 else 3
+        var run = 0
+        var last: Boolean? = null
+        for (v in vowel) {
+            run = if (v == last) run + 1 else 1
+            last = v
+            if (run >= tooMany) return false
+        }
+        return true
+    }
 
     /**
      * Splits paragraphs into speakable chunks of at most [maxChars] (TTS engines cap
