@@ -7,6 +7,10 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Read aloud says words in capitals, such as NATO, UNESCO or STRASSE, as words
+  instead of spelling them out letter by letter. Ones that can't be said as a word,
+  like HTML or PSOE, and short ones like USA are still spelled. Shouted lines in
+  capitals (Death in Good Omens) are read as words throughout.
 - The library and the reader now show the same percentage for a book. The library
   rounded (27%) where the reader cut off (26%); a place taken from the Kobo kept the
   Kobo's own percentage (30% in the library for a page the reader counts as 24%);
