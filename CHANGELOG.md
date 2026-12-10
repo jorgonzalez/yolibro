@@ -7,6 +7,8 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+## 0.6.3 - 2026-12-10 (build 124)
+
 - New option (Options → Quotes, off by default): read quotes and dialogue between
   quotation marks (“ ”, « », „ “, » «, ‘ ’) in a slightly higher voice, with a short
   pause before and after, so they stand out as when a person reads aloud.

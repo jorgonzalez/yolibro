@@ -1,0 +1,1 @@
+- New option (Options → Quotes, off by default): read quotes and dialogue between quotation marks in a slightly higher voice, with a short pause before and after, so they stand out as when a person reads aloud.

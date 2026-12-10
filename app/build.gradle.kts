@@ -12,8 +12,8 @@ plugins {
 // 1 in every release. It is a fixed number, not computed from git, because F-Droid
 // reads it from this file. The commit id comes from git, so each build says what code
 // it is; without git (e.g. a source zip) it is "unknown".
-val appVersionName = "0.6.2"
-val appVersionCode = 123
+val appVersionName = "0.6.3"
+val appVersionCode = 124
 
 fun git(vararg args: String): String? = try {
     providers.exec {
