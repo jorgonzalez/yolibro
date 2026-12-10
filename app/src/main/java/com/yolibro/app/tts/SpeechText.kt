@@ -64,12 +64,13 @@ object SpeechText {
      * before a name ("Mr. Deckard") becomes a space, so the voice reads "Mister Deckard"
      * without stopping as if a sentence ended; in every language, capital words that
      * read as words are said, not spelled (see [sayCapitals]), and the dot after an
-     * initial ("George W. Bush") is dropped, so there's no pause there. Same length as [text],
+     * initial ("George W. Bush") is dropped, so there's no pause there, and "[...]" /
+     * "(…)" marks of cut text are left out. Same length as [text],
      * so the offsets the engine reports still point into the text on screen.
      */
     fun forSpeech(text: String, language: String): String {
         val titled = if (language.substringBefore('-') != "en") text else SPOKEN_TITLES.replace(text) { "${it.groupValues[1]} " }
-        return sayCapitals(titled).replace(INITIAL_DOT, " ")
+        return sayCapitals(titled).replace(INITIAL_DOT, " ").replace(CUT_MARK) { " ".repeat(it.value.length) }
     }
 
     /**
@@ -113,6 +114,9 @@ object SpeechText {
         val long = run.map { it.value }.filter { w -> w.length >= 4 && w.all { it.isLetter() } }
         return long.isNotEmpty() && long.count { sayable(it) } * 2 >= long.size
     }
+
+    /** "[...]", "[…]", "(...)": text left out of a quote. */
+    private val CUT_MARK = Regex("[\\[(]\\s*(?:\\.{3}|…)\\s*[\\])]")
 
     /** A word in capitals, apostrophes inside it included ("HASN'T"). */
     private val CAPS_WORD = Regex("(?<![\\p{L}\\p{N}])\\p{Lu}+(?:['’]\\p{Lu}+)*(?![\\p{L}\\p{N}])")

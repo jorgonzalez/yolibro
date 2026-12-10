@@ -257,4 +257,13 @@ class SpeechTextTest {
         assertEquals(listOf(0, dated.indexOf("Greek"), dated.indexOf("First")), SpeechText.sentenceStarts(dated))
         assertEquals(dated, SpeechText.forSpeech(dated, "en"))
     }
+
+    @Test
+    fun cutMarksAreNotRead() {
+        assertEquals(
+            "The plan was approved       and then       \"we go on\"       ",
+            SpeechText.forSpeech("The plan was approved [...] and then [ … ] \"we go on\" (...) ", "en"),
+        )
+        assertEquals("Wait... and see", SpeechText.forSpeech("Wait... and see", "en"))
+    }
 }
