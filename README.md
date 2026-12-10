@@ -99,6 +99,8 @@ This is in version 0.6.2:
 - Headphone, car and watch buttons: play/pause (also the single headset button), next and
   previous sentence.
 - A pause between paragraphs when reading aloud, adjustable in Options.
+- Quotes in a higher voice (Options, off by default): text between quotation marks is
+  read a little higher, with a short pause around it, so dialogue stands out.
 - Kobo: with the Kobo plugged into the phone (USB, Connect on the Kobo), see the books
   on it and add the ones you choose, as the Kobo's very same files, linked to them, at
   your page on the Kobo (a copy already in yolibro takes the Kobo's file instead of

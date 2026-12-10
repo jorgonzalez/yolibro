@@ -278,6 +278,66 @@ object SpeechText {
         return if (chunkParagraph[i] == 0) pauseMs * 2 else pauseMs
     }
 
+    /**
+     * Opening quote marks and the mark that closes each: “English”, «Spanish»,
+     * „German“ and »German«, ‘British’ and "straight".
+     */
+    private val QUOTE_PAIRS = mapOf('“' to '”', '«' to '»', '„' to '“', '»' to '«', '‘' to '’', '"' to '"')
+
+    /**
+     * Where [text] quotes someone: the ranges from an opening quote mark to its closing
+     * one (both included), with at least one word inside. A quote mark left open is
+     * ignored. ‘ only opens after a space or punctuation, and ’ only closes when no letter
+     * follows, so the apostrophe in "don’t" doesn't end a quote.
+     */
+    fun quotes(text: String): List<IntRange> {
+        val out = mutableListOf<IntRange>()
+        var i = 0
+        while (i < text.length) {
+            val open = text[i]
+            val close = QUOTE_PAIRS[open]
+            if (close == null || (open == '‘' && i > 0 && text[i - 1].isLetterOrDigit())) {
+                i++
+                continue
+            }
+            val end = closingMark(text, close, i + 1)
+            if (end < 0) {
+                i++
+                continue
+            }
+            if (text.substring(i + 1, end).any { it.isLetterOrDigit() }) out += i..end
+            i = end + 1
+        }
+        return out
+    }
+
+    /** Where [close] closes a quote in [text], from [from] on; -1 if it doesn't. */
+    private fun closingMark(text: String, close: Char, from: Int): Int {
+        var at = text.indexOf(close, from)
+        if (close != '’') return at
+        while (at >= 0 && text.getOrNull(at + 1)?.isLetter() == true) at = text.indexOf(close, at + 1)
+        return at
+    }
+
+    /**
+     * Cuts [from, end) of a text whose quotes are [quotes] into runs that are all
+     * quoted or all not: (start, end, quoted) each, in order, none empty.
+     */
+    fun splitAtQuotes(from: Int, end: Int, quotes: List<IntRange>): List<Triple<Int, Int, Boolean>> {
+        val out = mutableListOf<Triple<Int, Int, Boolean>>()
+        var at = from
+        for (q in quotes) {
+            val qs = q.first.coerceAtLeast(from)
+            val qe = (q.last + 1).coerceAtMost(end)
+            if (qs >= qe) continue
+            if (qs > at) out += Triple(at, qs, false)
+            out += Triple(qs, qe, true)
+            at = qe
+        }
+        if (at < end) out += Triple(at, end, false)
+        return out
+    }
+
     private fun hardSplit(s: String, max: Int): List<String> {
         if (s.length <= max) return listOf(s)
         val parts = mutableListOf<String>()

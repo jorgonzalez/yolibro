@@ -40,6 +40,7 @@ class YoLibroApp : Application() {
             this,
             enabledLanguages = { settings.ttsLanguages.value },
             paragraphPauseMs = { settings.paragraphPause.value },
+            quoteVoice = { settings.quoteVoice.value },
         )
     }
 

@@ -118,6 +118,7 @@ fun YoLibroRoot(incoming: StateFlow<List<Uri>>, onIncomingTaken: () -> Unit) {
             val coverWhileListening by settings.coverWhileListening.collectAsStateWithLifecycle()
             val koboWrite by settings.koboWrite.collectAsStateWithLifecycle()
             val readNoteRefs by settings.readNoteRefs.collectAsStateWithLifecycle()
+            val quoteVoice by settings.quoteVoice.collectAsStateWithLifecycle()
             val readerTheme by settings.readerTheme.collectAsStateWithLifecycle()
             val readerFont by settings.readerFont.collectAsStateWithLifecycle()
             val lineSpacing by settings.lineSpacing.collectAsStateWithLifecycle()
@@ -143,6 +144,8 @@ fun YoLibroRoot(incoming: StateFlow<List<Uri>>, onIncomingTaken: () -> Unit) {
                 onSetKoboWrite = settings::setKoboWrite,
                 readNoteRefs = readNoteRefs,
                 onSetReadNoteRefs = settings::setReadNoteRefs,
+                quoteVoice = quoteVoice,
+                onSetQuoteVoice = settings::setQuoteVoice,
                 readerTheme = readerTheme,
                 onSetReaderTheme = settings::setReaderTheme,
                 readerFont = readerFont,
