@@ -7,6 +7,9 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Quotes in a higher voice: the period or comma right after a quote is no longer
+  read out loud on its own ("period"); it is read together with the quote.
+
 ## 0.6.3 - 2026-12-10 (build 124)
 
 - New option (Options → Quotes, off by default): read quotes and dialogue between

@@ -284,11 +284,16 @@ object SpeechText {
      */
     private val QUOTE_PAIRS = mapOf('“' to '”', '«' to '»', '„' to '“', '»' to '«', '‘' to '’', '"' to '"')
 
+    /** Punctuation read with the quote it follows ("”.", "”,", "»)"). */
+    private const val AFTER_QUOTE = ".,;:!?…)]"
+
     /**
      * Where [text] quotes someone: the ranges from an opening quote mark to its closing
      * one (both included), with at least one word inside. A quote mark left open is
      * ignored. ‘ only opens after a space or punctuation, and ’ only closes when no letter
-     * follows, so the apostrophe in "don’t" doesn't end a quote.
+     * follows, so the apostrophe in "don’t" doesn't end a quote. Punctuation right after
+     * the closing mark ("”.", "”,", "»)") belongs to the range: left on its own, the
+     * voice would say it ("period").
      */
     fun quotes(text: String): List<IntRange> {
         val out = mutableListOf<IntRange>()
@@ -305,8 +310,10 @@ object SpeechText {
                 i++
                 continue
             }
-            if (text.substring(i + 1, end).any { it.isLetterOrDigit() }) out += i..end
-            i = end + 1
+            var last = end
+            while (last + 1 < text.length && text[last + 1] in AFTER_QUOTE) last++
+            if (text.substring(i + 1, end).any { it.isLetterOrDigit() }) out += i..last
+            i = last + 1
         }
         return out
     }
