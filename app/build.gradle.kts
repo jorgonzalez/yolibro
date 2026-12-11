@@ -24,8 +24,10 @@ fun git(vararg args: String): String? = try {
     null
 }
 
-val gitCommit = (git("rev-parse", "--short", "HEAD") ?: "unknown") +
-    if (git("status", "--porcelain") != null) "-dirty" else ""
+// Release builds show the plain commit id: F-Droid's build server edits files before
+// building, so a "-dirty" mark there would be wrong. Debug builds mark uncommitted changes.
+val gitCommit = git("rev-parse", "--short", "HEAD") ?: "unknown"
+val gitCommitDebug = gitCommit + if (git("status", "--porcelain") != null) "-dirty" else ""
 
 // --- Release signing --------------------------------------------------------------
 // The key lives outside the repository. local.properties (git-ignored) points to a
@@ -69,6 +71,16 @@ android {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release")
         }
+        debug {
+            buildConfigField("String", "GIT_COMMIT", "\"$gitCommitDebug\"")
+        }
+    }
+
+    // No dependency list in the APK: it is encrypted for Google Play only, and F-Droid
+    // rejects APKs that carry it.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     // APK names: yolibro-0.2.0.apk (release), yolibro-0.2.0-debug.apk (debug).
