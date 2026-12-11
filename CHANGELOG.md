@@ -7,6 +7,8 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+## 0.6.4 - 2026-12-11 (build 125)
+
 - F-Droid: release builds no longer carry Google's dependency list, and always show
   their plain commit id (no "-dirty") under About.
 - Quotes in a higher voice: the period or comma right after a quote is no longer

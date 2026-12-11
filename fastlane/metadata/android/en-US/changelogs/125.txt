@@ -1,0 +1,2 @@
+- Quotes in a higher voice: the period or comma right after a quote is read with the quote, no longer out loud on its own.
+- Release builds no longer carry Google's dependency list, and show their plain commit id under About.
