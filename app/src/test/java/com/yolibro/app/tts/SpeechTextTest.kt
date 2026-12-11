@@ -272,7 +272,7 @@ class SpeechTextTest {
         val text = "Su “total rechazo” a la orden. «Es el camino equivocado» y \"lo diremos\". " +
             "Er sagte „Guten Tag“ und »Auf Wiedersehen«. Un “…” vacío y un “abierto"
         assertEquals(
-            listOf("“total rechazo”", "«Es el camino equivocado»", "\"lo diremos\"", "„Guten Tag“", "»Auf Wiedersehen«"),
+            listOf("“total rechazo”", "«Es el camino equivocado»", "\"lo diremos\".", "„Guten Tag“", "»Auf Wiedersehen«."),
             SpeechText.quotes(text).map { text.substring(it) },
         )
     }
@@ -293,16 +293,27 @@ class SpeechTextTest {
         val q = SpeechText.quotes(text)
         val runs = SpeechText.splitAtQuotes(0, text.length, q).map { (s, e, quoted) -> text.substring(s, e) to quoted }
         assertEquals(
-            listOf("Dijo: " to false, "“no vamos a parar nunca”" to true, ", y se fue." to false),
+            listOf("Dijo: " to false, "“no vamos a parar nunca”," to true, " y se fue." to false),
             runs,
         )
         // A piece that starts inside the quote (e.g. resuming mid-quote) keeps it quoted.
         val from = text.indexOf("parar")
         assertEquals(
-            listOf("parar nunca”" to true, ", y se fue." to false),
+            listOf("parar nunca”," to true, " y se fue." to false),
             SpeechText.splitAtQuotes(from, text.length, q).map { (s, e, quoted) -> text.substring(s, e) to quoted },
         )
         // No quotes: the piece stays whole.
         assertEquals(listOf(Triple(3, 9, false)), SpeechText.splitAtQuotes(3, 9, emptyList()))
+    }
+
+    @Test
+    fun punctuationAfterAQuoteIsNotLeftAlone() {
+        // A lone "." after the quote was read out as "period".
+        val text = "He called it “a mistake”. Then (“enough”). And «ya»… ‘Fine’, she said."
+        val runs = SpeechText.splitAtQuotes(0, text.length, SpeechText.quotes(text)).map { text.substring(it.first, it.second) }
+        assertEquals(
+            listOf("He called it ", "“a mistake”.", " Then (", "“enough”).", " And ", "«ya»…", " ", "‘Fine’,", " she said."),
+            runs,
+        )
     }
 }
