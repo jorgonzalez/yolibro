@@ -7,6 +7,9 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Read aloud in Spanish says acronyms like FAI as a word, and JONS with a Spanish
+  "j" (it sounded like "yons").
+
 ## 0.6.4 - 2026-12-11 (build 125)
 
 - F-Droid: release builds no longer carry Google's dependency list, and always show

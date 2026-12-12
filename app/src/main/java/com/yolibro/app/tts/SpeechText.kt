@@ -70,7 +70,7 @@ object SpeechText {
      */
     fun forSpeech(text: String, language: String): String {
         val titled = if (language.substringBefore('-') != "en") text else SPOKEN_TITLES.replace(text) { "${it.groupValues[1]} " }
-        return sayCapitals(titled).replace(INITIAL_DOT, " ").replace(CUT_MARK) { " ".repeat(it.value.length) }
+        return sayCapitals(titled, language).replace(INITIAL_DOT, " ").replace(CUT_MARK) { " ".repeat(it.value.length) }
     }
 
     /**
@@ -78,9 +78,13 @@ object SpeechText {
      * become "Nato", "Unesco", "Strasse"; ones that don't ("HTML", "PSOE", "ASML") and
      * short ones ("USA", "FBI") stay spelled. Inside a shouted line, a run of 2+ capital
      * words that mostly read as words ("WE HAVE GREAT FAITH IN YOU, CROWLEY"), every
-     * word of 2+ letters is read as a word. Keeps the length of [text].
+     * word of 2+ letters is read as a word. In Spanish, also three-letter ones made of a
+     * consonant and a diphthong ("FAI" → "Fai"), and an acronym said as a word with one
+     * vowel gets an accent on it ("JONS" → "Jóns"), or the voice takes it for an English
+     * name ("yons"). Keeps the length of [text].
      */
-    private fun sayCapitals(text: String): String {
+    private fun sayCapitals(text: String, language: String = ""): String {
+        val spanish = language.substringBefore('-') == "es"
         val words = CAPS_WORD.findAll(text).toList()
         if (words.isEmpty()) return text
         val shouted = BooleanArray(words.size)
@@ -98,9 +102,14 @@ object SpeechText {
         words.forEachIndexed { i, m ->
             val w = m.value
             val letters = w.count { it.isLetter() }
-            val say = if (shouted[i]) letters >= 2 else letters >= 4 && w.all { it.isLetter() } && sayable(w)
+            val say = if (shouted[i]) {
+                letters >= 2
+            } else {
+                letters >= 4 && w.all { it.isLetter() } && sayable(w) || spanish && SPANISH_DIPHTHONG_WORD.matches(w)
+            }
             if (!say) return@forEachIndexed
-            val lower = w[0] + w.substring(1).lowercase(Locale.ROOT)
+            var lower = w[0] + w.substring(1).lowercase(Locale.ROOT)
+            if (spanish && !shouted[i]) lower = withSpanishAccent(lower)
             if (lower.length == w.length) out.replace(m.range.first, m.range.last + 1, lower)
         }
         return out.toString()
@@ -113,6 +122,18 @@ object SpeechText {
     private fun mostlySayable(run: List<MatchResult>): Boolean {
         val long = run.map { it.value }.filter { w -> w.length >= 4 && w.all { it.isLetter() } }
         return long.isNotEmpty() && long.count { sayable(it) } * 2 >= long.size
+    }
+
+    /** A Spanish three-letter acronym read as a word: a consonant and a diphthong ("FAI"). */
+    private val SPANISH_DIPHTHONG_WORD = Regex("[B-DF-HJ-NP-TV-Z](?:AI|EI|OI|AU|EU)")
+
+    /** [word] with an acute accent on its vowel if it has exactly one ("Jons" → "Jóns"). */
+    private fun withSpanishAccent(word: String): String {
+        val vowels = word.withIndex().filter { it.value in "aeiouAEIOU" }
+        if (vowels.size != 1 || word.any { it in "áéíóúÁÉÍÓÚ" }) return word
+        val (at, v) = vowels[0]
+        val accented = "áéíóúÁÉÍÓÚ"["aeiouAEIOU".indexOf(v)]
+        return word.substring(0, at) + accented + word.substring(at + 1)
     }
 
     /** "[...]", "[…]", "(...)": text left out of a quote. */

@@ -114,7 +114,8 @@ This is in version 0.6.4:
 - Note markers ("text[1]") are skipped when reading aloud, unless turned on in Options.
   Blanks and lines drawn with underscores ("____") are never read, nor "[...]" marks
   of cut text. Words in capitals are said as words when they can be (NATO, shouted
-  lines like Death's in Good Omens) and spelled when they can't (HTML, USA); no pause
+  lines like Death's in Good Omens) and spelled when they can't (HTML, USA); in Spanish,
+  FAI and JONS are said as words too; no pause
   after initials ("A. J. Crowley").
 - Progress bar (chapter or book) in the reader and on the lock screen, with the time
   left while listening; drag it to move. When it measures the chapter, a second bar
