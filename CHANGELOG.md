@@ -7,6 +7,9 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- A long press on Go to bookmark in Contents removes the bookmark from any page
+  (with Undo).
+
 ## 0.6.4 - 2026-12-11 (build 125)
 
 - F-Droid: release builds no longer carry Google's dependency list, and always show
