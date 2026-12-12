@@ -7,6 +7,9 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- The lock screen player shows the time left in the chapter under the book's title
+  ("Chapter 3 · 12 min left"), instead of the chapter's number.
+
 ## 0.6.4 - 2026-12-11 (build 125)
 
 - F-Droid: release builds no longer carry Google's dependency list, and always show

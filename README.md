@@ -95,7 +95,8 @@ This is in version 0.6.4:
   seconds keeps stepping back); tap a paragraph to read from it.
 - Cover while listening (Options): the book's cover and the chapter instead of the page
   while it's read aloud, with a button to switch to the text. The lock screen, media
-  card and notification show the cover too.
+  card and notification show the cover too. Under the title, the lock screen shows the
+  chapter and the time left in it.
 - Headphone, car and watch buttons: play/pause (also the single headset button), next and
   previous sentence.
 - A pause between paragraphs when reading aloud, adjustable in Options.
