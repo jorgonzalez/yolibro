@@ -7,6 +7,10 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Read aloud no longer clips the first word of a line in blocks of short lines
+  (vocabulary lists, dialogue): when the voice falls behind, a short silence fills
+  the gap instead.
+
 ## 0.6.4 - 2026-12-11 (build 125)
 
 - F-Droid: release builds no longer carry Google's dependency list, and always show
