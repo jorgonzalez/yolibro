@@ -65,13 +65,36 @@ object SpeechText {
      * without stopping as if a sentence ended; in every language, capital words that
      * read as words are said, not spelled (see [sayCapitals]), and the dot after an
      * initial ("George W. Bush") is dropped, so there's no pause there, and "[...]" /
-     * "(…)" marks of cut text are left out. Same length as [text],
+     * "(…)" marks of cut text are left out. List marks ("5) Am Ende", "b) ...") get a
+     * small pause (see [pauseAfterListMarks]). Same length as [text],
      * so the offsets the engine reports still point into the text on screen.
      */
     fun forSpeech(text: String, language: String): String {
         val titled = if (language.substringBefore('-') != "en") text else SPOKEN_TITLES.replace(text) { "${it.groupValues[1]} " }
-        return sayCapitals(titled).replace(INITIAL_DOT, " ").replace(CUT_MARK) { " ".repeat(it.value.length) }
+        val spoken = sayCapitals(titled).replace(INITIAL_DOT, " ").replace(CUT_MARK) { " ".repeat(it.value.length) }
+        return pauseAfterListMarks(spoken)
     }
+
+    /**
+     * The ")" of a list mark ("5) Am Ende", "b) dann", "iv) zuletzt") becomes a comma,
+     * so the voice stops briefly after the number instead of running it into the text.
+     * A ")" that closes an earlier "(" ("(siehe Seite 5) und") is left alone.
+     */
+    private fun pauseAfterListMarks(text: String): String {
+        val marks = LIST_MARK.findAll(text).toList()
+        if (marks.isEmpty()) return text
+        val out = StringBuilder(text)
+        for (m in marks) {
+            val at = m.range.first
+            val before = text.substring(0, at)
+            if (before.count { it == '(' } > before.count { it == ')' }) continue
+            out.setCharAt(at, ',')
+        }
+        return out.toString()
+    }
+
+    /** The ")" after a list number or letter, at the start or after a space, before a space. */
+    private val LIST_MARK = Regex("(?<=(?:^|\\s)(?:\\d{1,3}|\\p{L}|[ivxIVX]{1,4}))\\)(?=\\s)")
 
     /**
      * Voices spell out words in capitals ("N-A-T-O"). Capital words that read as a word
