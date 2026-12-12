@@ -7,6 +7,8 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Quotes in a higher voice: shorter pause before a quote.
+
 ## 0.6.4 - 2026-12-11 (build 125)
 
 - F-Droid: release builds no longer carry Google's dependency list, and always show
