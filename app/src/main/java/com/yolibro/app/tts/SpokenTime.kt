@@ -20,7 +20,8 @@ object SpokenTime {
         return when {
             s < 60 -> "$s s left"
             s < 3600 -> "${(s + 30) / 60} min left"
-            else -> "%d h %02d min left".format(s / 3600, (s % 3600 + 30) / 60)
+            // Rounded to the minute first, so 2 h 59 min 40 s is "3 h 00", not "2 h 60".
+            else -> ((s + 30) / 60).let { m -> "%d h %02d min left".format(m / 60, m % 60) }
         }
     }
 }
