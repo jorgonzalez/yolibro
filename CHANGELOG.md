@@ -8,6 +8,18 @@ Every build records its commit id; both show under About in Options.
 ## Unreleased
 
 - Times left over an hour no longer show "2 h 60 min"; they round up to "3 h 00 min".
+- Read aloud no longer clips the first word of a line in blocks of short lines
+  (vocabulary lists, dialogue): when the voice falls behind, a short silence fills
+  the gap instead.
+- Read aloud in Spanish says acronyms like FAI as a word, and JONS with a Spanish
+  "j" (it sounded like "yons").
+- Quotes in a higher voice: shorter pause before a quote.
+- The lock screen player shows the time left in the chapter under the book's title
+  ("Chapter 3 · 12 min left"), instead of the chapter's number.
+- A long press on Go to bookmark in Contents removes the bookmark from any page
+  (with Undo).
+- Read aloud makes a short pause after list marks such as "5)" or "b)", as in
+  "5) Am Ende des Kapitels hören".
 
 ## 0.6.4 - 2026-12-11 (build 125)
 

@@ -231,7 +231,7 @@ fun OptionsScreen(
                     Text("Quotes in a higher voice", style = MaterialTheme.typography.bodyLarge)
                     Text(
                         "When reading aloud, text between quotation marks (“ ”, « », „ “, ‘ ’) is " +
-                            "read a little higher, with a short pause before and after, so quotes and " +
+                            "read a little higher, with a short pause after, so quotes and " +
                             "dialogue stand out. Dialogue marked with dashes (—) isn't changed.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
