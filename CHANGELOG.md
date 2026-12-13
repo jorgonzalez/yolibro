@@ -7,6 +7,8 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- The lock screen player shows the time left in the chapter under the book's title
+  ("Chapter 3 · 12 min left"), instead of the chapter's number.
 - A long press on Go to bookmark in Contents removes the bookmark from any page
   (with Undo).
 - Read aloud makes a short pause after list marks such as "5)" or "b)", as in
