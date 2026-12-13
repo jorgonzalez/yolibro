@@ -259,6 +259,17 @@ class SpeechTextTest {
     }
 
     @Test
+    fun spanishAcronymsSaidAsWords() {
+        assertEquals("la CNT y la Fai, Falange de las Jóns", SpeechText.forSpeech("la CNT y la FAI, Falange de las JONS", "es"))
+        // other languages: unchanged rules (FAI spelled, no accent)
+        assertEquals("the FAI and Jons", SpeechText.forSpeech("the FAI and JONS", "en"))
+        // two vowels: no accent; spelled ones stay
+        assertEquals("la Otan y el PSOE, la ONU", SpeechText.forSpeech("la OTAN y el PSOE, la ONU", "es"))
+        // shouted Spanish lines keep their words as they are
+        assertEquals("No Sabes Nada", SpeechText.forSpeech("NO SABES NADA", "es"))
+    }
+
+    @Test
     fun cutMarksAreNotRead() {
         assertEquals(
             "The plan was approved       and then       \"we go on\"       ",

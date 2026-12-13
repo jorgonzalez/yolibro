@@ -7,6 +7,8 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Read aloud in Spanish says acronyms like FAI as a word, and JONS with a Spanish
+  "j" (it sounded like "yons").
 - Quotes in a higher voice: shorter pause before a quote.
 - The lock screen player shows the time left in the chapter under the book's title
   ("Chapter 3 · 12 min left"), instead of the chapter's number.
