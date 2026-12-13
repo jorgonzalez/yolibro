@@ -33,12 +33,12 @@ It is built on the read-aloud and reader code of
 
 ## Download
 
-**[yolibro-0.6.4.apk](https://github.com/jorgonzalez/yolibro/raw/main/releases/yolibro-0.6.4.apk)**
+**[yolibro-0.6.5.apk](https://github.com/jorgonzalez/yolibro/raw/main/releases/yolibro-0.6.5.apk)**
 (Android 8.0 or newer). Open it on the phone and allow installing from that source
 when asked. What's in each version: [CHANGELOG.md](CHANGELOG.md). All versions are
 in [releases/](releases/).
 
-SHA-256 of yolibro-0.6.4.apk: `20c9b758ebfae1dddba73d5983d531a5b6358c451c50e74539e99578881a49d7`
+SHA-256 of yolibro-0.6.5.apk: `bb6257dfd28c21cc9f272fe15e6a1938f6e7e35e6d4193115f4a5233c7e7e6b3`
 
 ### Voices
 
