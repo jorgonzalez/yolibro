@@ -7,6 +7,9 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Read aloud makes a short pause after list marks such as "5)" or "b)", as in
+  "5) Am Ende des Kapitels hören".
+
 ## 0.6.4 - 2026-12-11 (build 125)
 
 - F-Droid: release builds no longer carry Google's dependency list, and always show

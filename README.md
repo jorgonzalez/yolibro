@@ -115,7 +115,7 @@ This is in version 0.6.4:
   Blanks and lines drawn with underscores ("____") are never read, nor "[...]" marks
   of cut text. Words in capitals are said as words when they can be (NATO, shouted
   lines like Death's in Good Omens) and spelled when they can't (HTML, USA); no pause
-  after initials ("A. J. Crowley").
+  after initials ("A. J. Crowley"); a short pause after list marks ("5) Am Ende").
 - Progress bar (chapter or book) in the reader and on the lock screen, with the time
   left while listening; drag it to move. When it measures the chapter, a second bar
   at the very bottom shows the whole book (can be turned off in Options).
