@@ -25,4 +25,10 @@ class SpokenTimeTest {
         assertEquals(0f, TextProgress(5, 0).fraction, 0.0001f)
         assertEquals(1f, TextProgress(120, 100).fraction, 0.0001f)
     }
+
+    @Test
+    fun hoursNeverShowSixtyMinutes() {
+        assertEquals("3 h 00 min left", SpokenTime.leftLabel((2 * 3600 + 59 * 60 + 40) * 1000L))
+        assertEquals("2 h 59 min left", SpokenTime.leftLabel((2 * 3600 + 59 * 60 + 20) * 1000L))
+    }
 }
