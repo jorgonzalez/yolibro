@@ -1,0 +1,4 @@
+- Lock screen shows the chapter and the time left in it.
+- Long press on Go to bookmark in Contents removes the bookmark (with Undo).
+- Read aloud: short pause after list marks like "5)"; no pause before quotes; Spanish FAI and JONS said as words; no more clipped first words in short lines.
+- Times over an hour never show "60 min".
