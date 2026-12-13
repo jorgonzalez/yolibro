@@ -259,12 +259,33 @@ class SpeechTextTest {
     }
 
     @Test
+    fun spanishAcronymsSaidAsWords() {
+        assertEquals("la CNT y la Fai, Falange de las Jóns", SpeechText.forSpeech("la CNT y la FAI, Falange de las JONS", "es"))
+        // other languages: unchanged rules (FAI spelled, no accent)
+        assertEquals("the FAI and Jons", SpeechText.forSpeech("the FAI and JONS", "en"))
+        // two vowels: no accent; spelled ones stay
+        assertEquals("la Otan y el PSOE, la ONU", SpeechText.forSpeech("la OTAN y el PSOE, la ONU", "es"))
+        // shouted Spanish lines keep their words as they are
+        assertEquals("No Sabes Nada", SpeechText.forSpeech("NO SABES NADA", "es"))
+    }
+
+    @Test
     fun cutMarksAreNotRead() {
         assertEquals(
             "The plan was approved       and then       \"we go on\"       ",
             SpeechText.forSpeech("The plan was approved [...] and then [ … ] \"we go on\" (...) ", "en"),
         )
         assertEquals("Wait... and see", SpeechText.forSpeech("Wait... and see", "en"))
+    }
+
+    @Test
+    fun listMarksGetASmallPause() {
+        assertEquals("5, Am Ende des Kapitels hören", SpeechText.forSpeech("5) Am Ende des Kapitels hören", "de"))
+        assertEquals("Drei Dinge: a, essen, b, schlafen, iv, lesen.", SpeechText.forSpeech("Drei Dinge: a) essen, b) schlafen, iv) lesen.", "de"))
+        // a ")" that closes a "(" stays, and so does one not followed by a space
+        assertEquals("(siehe Seite 5) und dann", SpeechText.forSpeech("(siehe Seite 5) und dann", "de"))
+        assertEquals("Kapitel (a) und 5)", SpeechText.forSpeech("Kapitel (a) und 5)", "de"))
+        assertEquals("f(x) = 2", SpeechText.forSpeech("f(x) = 2", "en"))
     }
 
     @Test

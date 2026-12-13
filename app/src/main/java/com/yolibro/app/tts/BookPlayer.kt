@@ -180,6 +180,13 @@ class BookPlayer(
     fun coverFile(bookId: Long): java.io.File? =
         synchronized(lock) { open }?.takeIf { it.bookId == bookId }?.cover?.takeIf { it.exists() }
 
+    /** The name of the chapter being read, if a book of ours is being read. */
+    fun chapterName(): String? {
+        val s = speaker.state.value
+        val o = synchronized(lock) { open }?.takeIf { it.bookId == s.articleId } ?: return null
+        return s.contentKey?.toIntOrNull()?.let { o.nav.title(it) }
+    }
+
     /** Starts reading book [bookId] at chapter [chapter] (spine index), paragraph and character. */
     suspend fun play(bookId: Long, chapter: Int, paragraph: Int, offset: Int) {
         val book = db.books().byId(bookId) ?: return

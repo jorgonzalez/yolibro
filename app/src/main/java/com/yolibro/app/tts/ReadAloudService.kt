@@ -170,13 +170,21 @@ class ReadAloudService : Service() {
         val progress = player.progress(settings.progressScope.value)
         val duration = progress?.let { SpokenTime.millis(it.total, rate) }
         val art = s.articleId?.let { coverFor(it) }
-        val described = listOf(s.title, s.subtitle, duration, art)
+        // Under the title on the lock screen: the chapter and the time left in it ("Chapter
+        // 3 · 12 min left"), rather than its number. [s] has its counts zeroed (see
+        // onCreate), so the place comes from the speaker; checked at each paragraph, the
+        // metadata changes only when the minutes do.
+        val live = speaker.state.value
+        val chapterLeft = SpokenTime.leftLabel(SpokenTime.millis(live.charsTotal - live.charsDone, rate))
+        val artist = player.chapterName()?.let { name -> listOf(name, chapterLeft).filter { it.isNotBlank() }.joinToString(" · ") }
+            ?: s.subtitle ?: getString(R.string.app_name)
+        val described = listOf(s.title, artist, duration, art)
         if (described != lastDescribed) {
             lastDescribed = described
             session.setMetadata(
                 MediaMetadataCompat.Builder()
                     .putString(MediaMetadataCompat.METADATA_KEY_TITLE, s.title)
-                    .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, s.subtitle ?: getString(R.string.app_name))
+                    .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, artist)
                     // An estimated length, so Android shows a progress bar (chapter or book,
                     // as chosen in Options) that can be dragged.
                     .apply { duration?.let { putLong(MediaMetadataCompat.METADATA_KEY_DURATION, it) } }
