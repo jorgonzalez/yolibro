@@ -268,6 +268,16 @@ class SpeechTextTest {
     }
 
     @Test
+    fun listMarksGetASmallPause() {
+        assertEquals("5, Am Ende des Kapitels hören", SpeechText.forSpeech("5) Am Ende des Kapitels hören", "de"))
+        assertEquals("Drei Dinge: a, essen, b, schlafen, iv, lesen.", SpeechText.forSpeech("Drei Dinge: a) essen, b) schlafen, iv) lesen.", "de"))
+        // a ")" that closes a "(" stays, and so does one not followed by a space
+        assertEquals("(siehe Seite 5) und dann", SpeechText.forSpeech("(siehe Seite 5) und dann", "de"))
+        assertEquals("Kapitel (a) und 5)", SpeechText.forSpeech("Kapitel (a) und 5)", "de"))
+        assertEquals("f(x) = 2", SpeechText.forSpeech("f(x) = 2", "en"))
+    }
+
+    @Test
     fun findsQuotes() {
         val text = "Su “total rechazo” a la orden. «Es el camino equivocado» y \"lo diremos\". " +
             "Er sagte „Guten Tag“ und »Auf Wiedersehen«. Un “…” vacío y un “abierto"

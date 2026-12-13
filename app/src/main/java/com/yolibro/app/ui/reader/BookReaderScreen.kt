@@ -13,7 +13,9 @@ import androidx.compose.ui.layout.ContentScale
 import com.yolibro.app.data.decodeCover
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -359,6 +361,15 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
                     showContents = false
                     vm.goToBookmark()
                 },
+                onRemoveBookmark = {
+                    showContents = false
+                    val removed = vm.removeBookmark()
+                    if (removed != null) scope.launch {
+                        snackbar.currentSnackbarData?.dismiss()
+                        val undo = snackbar.showSnackbar("Bookmark removed", actionLabel = "Undo", duration = SnackbarDuration.Short)
+                        if (undo == SnackbarResult.ActionPerformed) vm.restoreBookmark(removed)
+                    }
+                },
                 toc = state.toc,
                 currentPath = state.chapterPath,
                 currentStartId = state.chapterStartId,
@@ -371,10 +382,12 @@ fun BookReaderScreen(onBack: () -> Unit, vm: BookReaderViewModel = viewModel()) 
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Contents(
     bookmarkTitle: String?,
     onBookmark: () -> Unit,
+    onRemoveBookmark: () -> Unit,
     toc: List<TocEntry>,
     currentPath: String,
     currentStartId: String?,
@@ -406,7 +419,8 @@ private fun Contents(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onBookmark)
+                // A long press removes the bookmark (with Undo), from any page.
+                .combinedClickable(onClick = onBookmark, onLongClick = onRemoveBookmark, onLongClickLabel = "Remove bookmark")
                 .padding(horizontal = 24.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -336,7 +336,15 @@ class BookReaderViewModel(application: Application, saved: SavedStateHandle) : A
         return removed
     }
 
-    /** Puts back a bookmark removed by [toggleBookmark]. */
+    /** Removes the book's bookmark, from any page. Returns it, for Undo. */
+    fun removeBookmark(): Pair<Int, Int>? {
+        val removed = state.value.bookmark ?: return null
+        setBookmarkState(null)
+        app.appScope.launch { app.database.books().setBookmark(bookId, null, null) }
+        return removed
+    }
+
+    /** Puts back a bookmark removed by [toggleBookmark] or [removeBookmark]. */
     fun restoreBookmark(mark: Pair<Int, Int>) {
         setBookmarkState(mark)
         app.appScope.launch { app.database.books().setBookmark(bookId, mark.first, mark.second) }
