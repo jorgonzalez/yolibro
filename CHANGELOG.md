@@ -7,6 +7,10 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Read aloud no longer drops the first words after a heading when it moves on to the
+  next chapter or part by itself ("I think," in Good Omens): the audio is now kept fed
+  on its own thread, so a busy screen can't make it run dry.
+
 ## 0.6.5 - 2026-12-13 (build 126)
 
 - Times left over an hour no longer show "2 h 60 min"; they round up to "3 h 00 min".
