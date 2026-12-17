@@ -7,6 +7,10 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- The Spanish and German voices say well-known Italian names the Italian way:
+  "Giorgia" no longer sounds like "Jiorjia" (also Giuseppe, Luigi, Francesca, Puccini,
+  Michelangelo and others).
+
 - Read aloud says energy units in words instead of spelling them: "KWh" is
   "kilovatio hora" in Spanish, "kilowatt hour" in English, "Kilowattstunde" in German
   (also MWh, GWh, TWh, and kW, MW, GW after a number; Spanish, English, German,
