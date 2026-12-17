@@ -7,6 +7,11 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Read aloud says energy units in words instead of spelling them: "KWh" is
+  "kilovatio hora" in Spanish, "kilowatt hour" in English, "Kilowattstunde" in German
+  (also MWh, GWh, TWh, and kW, MW, GW after a number; Spanish, English, German,
+  Italian, French, Portuguese and Dutch).
+
 ## 0.6.5 - 2026-12-13 (build 126)
 
 - Times left over an hour no longer show "2 h 60 min"; they round up to "3 h 00 min".

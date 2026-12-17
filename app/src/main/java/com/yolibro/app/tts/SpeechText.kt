@@ -84,8 +84,48 @@ object SpeechText {
         fun original(offset: Int): Int = origin?.get(offset.coerceIn(0, text.length)) ?: offset.coerceIn(0, text.length)
     }
 
-    /** [text] as handed to the voice in [language] ([forSpeech]), with the way back to [text]'s offsets. */
-    fun spoken(text: String, language: String): Spoken = Spoken(forSpeech(text, language), null)
+    /**
+     * [text] as handed to the voice in [language] ([forSpeech]), with energy units said
+     * in words ([unitWords]), and the way back to [text]'s offsets.
+     */
+    fun spoken(text: String, language: String): Spoken = respell(forSpeech(text, language), unitWords(text, language))
+
+    /** kWh, MWh, GWh, TWh (any case of k, w, h); kW, MW, GW only after a number. */
+    private val ENERGY_UNIT = Regex("(?<![\\p{L}\\p{N}])([kKMGT])([wW][hH]|W)(?![\\p{L}\\p{N}])")
+
+    /** A number just before a unit ("5 ", "2,5", "1\u00A0"), and how it ends. */
+    private val NUMBER_BEFORE = Regex("(\\d+(?:[.,]\\d+)?)[\\s\\u00A0]*$")
+
+    /** Per language: the prefixes, then (singular, plural) of watt and of watt hour. */
+    private class UnitNames(val prefixes: Map<Char, String>, val watt: Pair<String, String>, val wattHour: Pair<String, String>)
+
+    private val UNIT_NAMES: Map<String, UnitNames> = mapOf(
+        "es" to UnitNames(mapOf('k' to "kilo", 'M' to "mega", 'G' to "giga", 'T' to "tera"), "vatio" to "vatios", "vatio hora" to "vatios hora"),
+        "en" to UnitNames(mapOf('k' to "kilo", 'M' to "mega", 'G' to "giga", 'T' to "tera"), "watt" to "watts", "watt hour" to "watt hours"),
+        "de" to UnitNames(mapOf('k' to "Kilo", 'M' to "Mega", 'G' to "Giga", 'T' to "Tera"), "watt" to "watt", "wattstunde" to "wattstunden"),
+        "it" to UnitNames(mapOf('k' to "chilo", 'M' to "mega", 'G' to "giga", 'T' to "tera"), "watt" to "watt", "wattora" to "wattora"),
+        "fr" to UnitNames(mapOf('k' to "kilo", 'M' to "méga", 'G' to "giga", 'T' to "téra"), "watt" to "watts", "wattheure" to "wattheures"),
+        "pt" to UnitNames(mapOf('k' to "quilo", 'M' to "mega", 'G' to "giga", 'T' to "tera"), "watt" to "watts", "watt-hora" to "watts-hora"),
+        "nl" to UnitNames(mapOf('k' to "kilo", 'M' to "mega", 'G' to "giga", 'T' to "tera"), "watt" to "watt", "wattuur" to "wattuur"),
+    )
+
+    /**
+     * Energy units in [text] said in words in [language] ("KWh" → "kilovatio hora"),
+     * as ranges of [text] and their replacement: plural after a number other than 1,
+     * singular after 1 or with no number ("el precio del kWh"). Voices spell them
+     * otherwise ("K W H"). Languages without names here are left alone.
+     */
+    private fun unitWords(text: String, language: String): List<Pair<IntRange, String>> {
+        val names = UNIT_NAMES[language.substringBefore('-')] ?: return emptyList()
+        return ENERGY_UNIT.findAll(text).mapNotNull { m ->
+            val prefix = names.prefixes[if (m.groupValues[1] == "K") 'k' else m.groupValues[1][0]] ?: return@mapNotNull null
+            val hour = m.groupValues[2].length == 2
+            val number = NUMBER_BEFORE.find(text.substring(0, m.range.first))?.groupValues?.get(1)
+            if (!hour && (number == null || m.groupValues[1] == "T")) return@mapNotNull null
+            val (one, many) = if (hour) names.wattHour else names.watt
+            m.range to prefix + if (number == null || number == "1") one else many
+        }.toList()
+    }
 
     /**
      * [text] with each range in [changes] replaced by its string (overlaps after the
