@@ -218,6 +218,16 @@ class SpeechTextTest {
     }
 
     @Test
+    fun drawnOutSoundsAreSplitFromTheWord() {
+        assertEquals(
+            "Aww-right, Ohhh-kay, Hmmm-okay. Awww, ohh, Shhhhut up, Hmmmm.",
+            SpeechText.forSpeech("Awwwright, Ohhhhkay, Hmmmmokay. Awww, ohh, Shhhhut up, Hmmmm.", "en"),
+        )
+        // Ordinary double letters stay.
+        assertEquals("Hammock, Ohm", SpeechText.forSpeech("Hammock, Ohm", "en"))
+    }
+
+    @Test
     fun shoutedLinesAreSaidAsWords() {
         // Death's lines in Good Omens: every word of 2+ letters, even short or clumped ones.
         assertEquals(

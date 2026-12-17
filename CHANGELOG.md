@@ -7,6 +7,9 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Read aloud says a drawn-out sound run into a word as the sound and then the word:
+  "Awwwright" is read as "Aww-right", "Ohhhkay" as "Ohh-kay".
+
 ## 0.6.5 - 2026-12-13 (build 126)
 
 - Times left over an hour no longer show "2 h 60 min"; they round up to "3 h 00 min".
