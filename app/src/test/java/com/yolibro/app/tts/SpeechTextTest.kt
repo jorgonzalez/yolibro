@@ -115,6 +115,16 @@ class SpeechTextTest {
     }
 
     @Test
+    fun aFullStopBeforeALowercaseWordDoesNotEndTheSentence() {
+        // "U.S. something": no new piece (and no pause) after "U.S.".
+        val text = "The U.S. government said no. It was 9 a.m. and late... but fine. Then it ended."
+        assertEquals(listOf(0, text.indexOf("It"), text.indexOf("Then")), SpeechText.sentenceStarts(text))
+        assertEquals(listOf(0, text.indexOf("It")), SpeechText.pieceStarts(text, 0, 1, 400))
+        // Before a capital it still may end one.
+        assertEquals(listOf(0, 19), SpeechText.sentenceStarts("I live in the U.S. It is big."))
+    }
+
+    @Test
     fun backRestartsTheSentenceBeingRead() {
         // In the middle of "Three four five six seven." (starts at 9).
         assertEquals(SpeechText.Spot(0, 9), SpeechText.previousSentence(para, SpeechText.Spot(0, 30)))
@@ -232,6 +242,26 @@ class SpeechTextTest {
         val text = "HTML, HTTPS, PSOE, ASML, RTVE, IEEE, XVIII, USA, FBI and BBVA."
         assertEquals(text, SpeechText.forSpeech(text, "es"))
         assertEquals("NATOs", SpeechText.forSpeech("NATOs", "en"))
+    }
+
+    @Test
+    fun drawnOutSoundsAreSplitFromTheWord() {
+        assertEquals(
+            "Aww-right, Ohhh-kay, Hmmm-okay. Awww, ohh, Shhhhut up, Hmmmm.",
+            SpeechText.forSpeech("Awwwright, Ohhhhkay, Hmmmmokay. Awww, ohh, Shhhhut up, Hmmmm.", "en"),
+        )
+        // Ordinary double letters stay.
+        assertEquals("Hammock, Ohm", SpeechText.forSpeech("Hammock, Ohm", "en"))
+    }
+
+    @Test
+    fun spanishThreeLetterAcronymsMadeLikeAWordAreSaid() {
+        assertEquals(
+            "La Pác, el Píb, el Níf, la USA, el VIH, un SOS, la ONU y la DGT.",
+            SpeechText.forSpeech("La PAC, el PIB, el NIF, la USA, el VIH, un SOS, la ONU y la DGT.", "es"),
+        )
+        // Other languages keep spelling them ("the PAC").
+        assertEquals("the PAC and the GOP", SpeechText.forSpeech("the PAC and the GOP", "en"))
     }
 
     @Test

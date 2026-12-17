@@ -40,9 +40,14 @@ object SpeechText {
         return start < dot && text.substring(start, dot).lowercase() in TITLES
     }
 
-    /** Where sentences end in [text]: the spaces after their final punctuation (not after a title). */
+    /**
+     * Where sentences end in [text]: the spaces after their final punctuation, but not
+     * after a title, and not before a lowercase word ("the U.S. government", "a.m. and",
+     * "Pero... no"): a new sentence starts with a capital, so those are inside one.
+     */
     private fun sentenceBreaks(text: String): Sequence<IntRange> =
-        SENTENCE_END.findAll(text).map { it.range }.filterNot { afterTitle(text, it.first) }
+        SENTENCE_END.findAll(text).map { it.range }
+            .filterNot { afterTitle(text, it.first) || text.getOrNull(it.last + 1)?.isLowerCase() == true }
 
     private fun splitSentences(text: String): List<String> {
         val out = mutableListOf<String>()
@@ -65,13 +70,15 @@ object SpeechText {
      * without stopping as if a sentence ended; in every language, capital words that
      * read as words are said, not spelled (see [sayCapitals]), and the dot after an
      * initial ("George W. Bush") is dropped, so there's no pause there, and "[...]" /
-     * "(…)" marks of cut text are left out. List marks ("5) Am Ende", "b) ...") get a
+     * "(…)" marks of cut text are left out, and a drawn-out sound run into a word
+     * ("Awwwright") is split off it ([DRAWN_OUT]). List marks ("5) Am Ende", "b) ...") get a
      * small pause (see [pauseAfterListMarks]). Same length as [text],
      * so the offsets the engine reports still point into the text on screen.
      */
     fun forSpeech(text: String, language: String): String {
         val titled = if (language.substringBefore('-') != "en") text else SPOKEN_TITLES.replace(text) { "${it.groupValues[1]} " }
         val spoken = sayCapitals(titled, language).replace(INITIAL_DOT, " ").replace(CUT_MARK) { " ".repeat(it.value.length) }
+            .replace(DRAWN_OUT) { it.value.dropLast(1) + "-" }
         return pauseAfterListMarks(spoken)
     }
 
@@ -134,7 +141,8 @@ object SpeechText {
      * short ones ("USA", "FBI") stay spelled. Inside a shouted line, a run of 2+ capital
      * words that mostly read as words ("WE HAVE GREAT FAITH IN YOU, CROWLEY"), every
      * word of 2+ letters is read as a word. In Spanish, also three-letter ones made of a
-     * consonant and a diphthong ("FAI" → "Fai"), and an acronym said as a word with one
+     * consonant and a diphthong ("FAI" → "Fai") or consonant, vowel, consonant ("PAC",
+     * "PIB", "NIF"; not "VIH" or "SOS"), and an acronym said as a word with one
      * vowel gets an accent on it ("JONS" → "Jóns"), or the voice takes it for an English
      * name ("yons"). Keeps the length of [text].
      */
@@ -160,7 +168,8 @@ object SpeechText {
             val say = if (shouted[i]) {
                 letters >= 2
             } else {
-                letters >= 4 && w.all { it.isLetter() } && sayable(w) || spanish && SPANISH_DIPHTHONG_WORD.matches(w)
+                letters >= 4 && w.all { it.isLetter() } && sayable(w) ||
+                    spanish && (SPANISH_DIPHTHONG_WORD.matches(w) || SPANISH_SHORT_WORD.matches(w) && w != "SOS")
             }
             if (!say) return@forEachIndexed
             var lower = w[0] + w.substring(1).lowercase(Locale.ROOT)
@@ -182,6 +191,9 @@ object SpeechText {
     /** A Spanish three-letter acronym read as a word: a consonant and a diphthong ("FAI"). */
     private val SPANISH_DIPHTHONG_WORD = Regex("[B-DF-HJ-NP-TV-Z](?:AI|EI|OI|AU|EU)")
 
+    /** A Spanish three-letter acronym read as a word: consonant, vowel, consonant, not a silent H ("PAC"). */
+    private val SPANISH_SHORT_WORD = Regex("[B-DF-HJ-NP-TV-Z][AEIOU][B-DF-GJ-NP-TV-Z]")
+
     /** [word] with an acute accent on its vowel if it has exactly one ("Jons" → "Jóns"). */
     private fun withSpanishAccent(word: String): String {
         val vowels = word.withIndex().filter { it.value in "aeiouAEIOU" }
@@ -190,6 +202,14 @@ object SpeechText {
         val accented = "áéíóúÁÉÍÓÚ"["aeiouAEIOU".indexOf(v)]
         return word.substring(0, at) + accented + word.substring(at + 1)
     }
+
+    /**
+     * A drawn-out "aww", "ohh" or "hmm" run into the word after it ("Awwwright",
+     * "Ohhhkay"): three or more w, h or m after a letter, then at least three letters.
+     * Its last letter becomes a hyphen ("Aww-right"), so the voice says the sound and
+     * then the word instead of stumbling over one long word it doesn't know.
+     */
+    private val DRAWN_OUT = Regex("(?i)(?<=\\p{L})([hmw])\\1{2,}+(?=\\p{L}{3})")
 
     /** "[...]", "[…]", "(...)": text left out of a quote. */
     private val CUT_MARK = Regex("[\\[(]\\s*(?:\\.{3}|…)\\s*[\\])]")
