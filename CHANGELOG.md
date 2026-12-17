@@ -7,6 +7,9 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Read aloud no longer pauses after "U.S.", "a.m." or "..." when the sentence
+  goes on in lowercase ("the U.S. government"): only a capital starts a new sentence.
+
 ## 0.6.5 - 2026-12-13 (build 126)
 
 - Times left over an hour no longer show "2 h 60 min"; they round up to "3 h 00 min".
