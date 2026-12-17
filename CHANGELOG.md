@@ -7,6 +7,8 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- The Spanish voice says three-letter acronyms that read like a word ("PAC", "PIB",
+  "NIF") instead of spelling them out; "USA", "VIH", "SOS" or "DGT" are still spelled.
 - Read aloud no longer pauses after "U.S.", "a.m." or "..." when the sentence
   goes on in lowercase ("the U.S. government"): only a capital starts a new sentence.
 - Read aloud no longer drops the first words after a heading when it moves on to the

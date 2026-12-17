@@ -228,6 +228,16 @@ class SpeechTextTest {
     }
 
     @Test
+    fun spanishThreeLetterAcronymsMadeLikeAWordAreSaid() {
+        assertEquals(
+            "La Pác, el Píb, el Níf, la USA, el VIH, un SOS, la ONU y la DGT.",
+            SpeechText.forSpeech("La PAC, el PIB, el NIF, la USA, el VIH, un SOS, la ONU y la DGT.", "es"),
+        )
+        // Other languages keep spelling them ("the PAC").
+        assertEquals("the PAC and the GOP", SpeechText.forSpeech("the PAC and the GOP", "en"))
+    }
+
+    @Test
     fun shoutedLinesAreSaidAsWords() {
         // Death's lines in Good Omens: every word of 2+ letters, even short or clumped ones.
         assertEquals(

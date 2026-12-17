@@ -107,7 +107,8 @@ object SpeechText {
      * short ones ("USA", "FBI") stay spelled. Inside a shouted line, a run of 2+ capital
      * words that mostly read as words ("WE HAVE GREAT FAITH IN YOU, CROWLEY"), every
      * word of 2+ letters is read as a word. In Spanish, also three-letter ones made of a
-     * consonant and a diphthong ("FAI" → "Fai"), and an acronym said as a word with one
+     * consonant and a diphthong ("FAI" → "Fai") or consonant, vowel, consonant ("PAC",
+     * "PIB", "NIF"; not "VIH" or "SOS"), and an acronym said as a word with one
      * vowel gets an accent on it ("JONS" → "Jóns"), or the voice takes it for an English
      * name ("yons"). Keeps the length of [text].
      */
@@ -133,7 +134,8 @@ object SpeechText {
             val say = if (shouted[i]) {
                 letters >= 2
             } else {
-                letters >= 4 && w.all { it.isLetter() } && sayable(w) || spanish && SPANISH_DIPHTHONG_WORD.matches(w)
+                letters >= 4 && w.all { it.isLetter() } && sayable(w) ||
+                    spanish && (SPANISH_DIPHTHONG_WORD.matches(w) || SPANISH_SHORT_WORD.matches(w) && w != "SOS")
             }
             if (!say) return@forEachIndexed
             var lower = w[0] + w.substring(1).lowercase(Locale.ROOT)
@@ -154,6 +156,9 @@ object SpeechText {
 
     /** A Spanish three-letter acronym read as a word: a consonant and a diphthong ("FAI"). */
     private val SPANISH_DIPHTHONG_WORD = Regex("[B-DF-HJ-NP-TV-Z](?:AI|EI|OI|AU|EU)")
+
+    /** A Spanish three-letter acronym read as a word: consonant, vowel, consonant, not a silent H ("PAC"). */
+    private val SPANISH_SHORT_WORD = Regex("[B-DF-HJ-NP-TV-Z][AEIOU][B-DF-GJ-NP-TV-Z]")
 
     /** [word] with an acute accent on its vowel if it has exactly one ("Jons" → "Jóns"). */
     private fun withSpanishAccent(word: String): String {
