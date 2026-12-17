@@ -40,9 +40,14 @@ object SpeechText {
         return start < dot && text.substring(start, dot).lowercase() in TITLES
     }
 
-    /** Where sentences end in [text]: the spaces after their final punctuation (not after a title). */
+    /**
+     * Where sentences end in [text]: the spaces after their final punctuation, but not
+     * after a title, and not before a lowercase word ("the U.S. government", "a.m. and",
+     * "Pero... no"): a new sentence starts with a capital, so those are inside one.
+     */
     private fun sentenceBreaks(text: String): Sequence<IntRange> =
-        SENTENCE_END.findAll(text).map { it.range }.filterNot { afterTitle(text, it.first) }
+        SENTENCE_END.findAll(text).map { it.range }
+            .filterNot { afterTitle(text, it.first) || text.getOrNull(it.last + 1)?.isLowerCase() == true }
 
     private fun splitSentences(text: String): List<String> {
         val out = mutableListOf<String>()

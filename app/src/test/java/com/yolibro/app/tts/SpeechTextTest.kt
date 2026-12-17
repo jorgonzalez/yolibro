@@ -115,6 +115,16 @@ class SpeechTextTest {
     }
 
     @Test
+    fun aFullStopBeforeALowercaseWordDoesNotEndTheSentence() {
+        // "U.S. something": no new piece (and no pause) after "U.S.".
+        val text = "The U.S. government said no. It was 9 a.m. and late... but fine. Then it ended."
+        assertEquals(listOf(0, text.indexOf("It"), text.indexOf("Then")), SpeechText.sentenceStarts(text))
+        assertEquals(listOf(0, text.indexOf("It")), SpeechText.pieceStarts(text, 0, 1, 400))
+        // Before a capital it still may end one.
+        assertEquals(listOf(0, 19), SpeechText.sentenceStarts("I live in the U.S. It is big."))
+    }
+
+    @Test
     fun backRestartsTheSentenceBeingRead() {
         // In the middle of "Three four five six seven." (starts at 9).
         assertEquals(SpeechText.Spot(0, 9), SpeechText.previousSentence(para, SpeechText.Spot(0, 30)))
