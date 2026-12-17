@@ -228,6 +228,16 @@ class SpeechTextTest {
     }
 
     @Test
+    fun drawnOutSoundsAreSplitFromTheWord() {
+        assertEquals(
+            "Aww-right, Ohhh-kay, Hmmm-okay. Awww, ohh, Shhhhut up, Hmmmm.",
+            SpeechText.forSpeech("Awwwright, Ohhhhkay, Hmmmmokay. Awww, ohh, Shhhhut up, Hmmmm.", "en"),
+        )
+        // Ordinary double letters stay.
+        assertEquals("Hammock, Ohm", SpeechText.forSpeech("Hammock, Ohm", "en"))
+    }
+
+    @Test
     fun spanishThreeLetterAcronymsMadeLikeAWordAreSaid() {
         assertEquals(
             "La Pác, el Píb, el Níf, la USA, el VIH, un SOS, la ONU y la DGT.",

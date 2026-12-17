@@ -7,6 +7,8 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Read aloud says a drawn-out sound run into a word as the sound and then the word:
+  "Awwwright" is read as "Aww-right", "Ohhhkay" as "Ohh-kay".
 - The Spanish voice says three-letter acronyms that read like a word ("PAC", "PIB",
   "NIF") instead of spelling them out; "USA", "VIH", "SOS" or "DGT" are still spelled.
 - Read aloud no longer pauses after "U.S.", "a.m." or "..." when the sentence
