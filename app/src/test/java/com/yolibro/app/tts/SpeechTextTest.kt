@@ -200,6 +200,23 @@ class SpeechTextTest {
     }
 
     @Test
+    fun respelledTextMapsBackToTheTextOnScreen() {
+        val text = "Uses 5 kWh a day."
+        val spoken = SpeechText.respell(text, listOf(7..9 to "kilowatt hours"))
+        assertEquals("Uses 5 kilowatt hours a day.", spoken.text)
+        assertEquals(5, spoken.original(5)) // "5"
+        assertEquals(7, spoken.original(7)) // the respelled word: its start
+        assertEquals(7, spoken.original(15))
+        assertEquals(text.indexOf("a day"), spoken.original(spoken.text.indexOf("a day")))
+        assertEquals(text.length, spoken.original(spoken.text.length))
+        assertEquals(text.length, spoken.original(999))
+        // Without changes: the same offsets.
+        val same = SpeechText.spoken("Plain text.", "en")
+        assertEquals("Plain text.", same.text)
+        assertEquals(6, same.original(6))
+    }
+
+    @Test
     fun piecesStartShortThenGrowAtSentenceStarts() {
         val text = "One. Two is longer. Three is longer still. Four. Five is the last one here."
         // First piece: one sentence; then pieces of at least 30 characters.

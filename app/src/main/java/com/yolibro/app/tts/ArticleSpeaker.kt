@@ -568,7 +568,7 @@ class ArticleSpeaker(
                 val pauseAfter = if (j == starts.lastIndex) SpeechText.pauseAfter(chunkParagraph, i, pause).toLong() else 0L
                 val cuts = SpeechText.splitAtQuotes(from, end, quotes)
                 cuts.mapIndexed { k, (s, e, q) ->
-                    Run(i, s, SpeechText.forSpeech(text.substring(s, e), language), q, if (k == cuts.lastIndex) pauseAfter else 0L)
+                    Run(i, s, SpeechText.spoken(text.substring(s, e), language), q, if (k == cuts.lastIndex) pauseAfter else 0L)
                 }
             }
         }
@@ -590,7 +590,7 @@ class ArticleSpeaker(
     }
 
     /** Text of chunk [index] from character [from], all quoted or all not, then [pauseMs] of silence. */
-    private data class Run(val index: Int, val from: Int, val text: String, val quoted: Boolean, val pauseMs: Long)
+    private data class Run(val index: Int, val from: Int, val spoken: SpeechText.Spoken, val quoted: Boolean, val pauseMs: Long)
 
     /**
      * [runs] as parts for the engine, blank ones left out (their pause goes to the part
@@ -601,7 +601,7 @@ class ArticleSpeaker(
     private fun withQuoteVoice(runs: List<Run>): List<SpeechAudio.Part> {
         val kept = mutableListOf<Run>()
         for (r in runs) {
-            if (r.text.isNotBlank()) {
+            if (r.spoken.text.isNotBlank()) {
                 kept += r
             } else if (kept.isNotEmpty()) {
                 val last = kept.removeAt(kept.lastIndex)
@@ -611,9 +611,10 @@ class ArticleSpeaker(
         return kept.mapIndexed { k, r ->
             val quotePause = if (r.quoted) QUOTE_PAUSE_MS else 0L
             SpeechAudio.Part(
-                r.index, r.from, r.text,
+                r.index, r.from, r.spoken.text,
                 pauseAfterMs = maxOf(r.pauseMs, quotePause),
                 pitch = if (r.quoted) QUOTE_PITCH else 1f,
+                original = r.spoken::original,
             )
         }
     }

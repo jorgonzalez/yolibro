@@ -83,6 +83,38 @@ object SpeechText {
     }
 
     /**
+     * Text as handed to the voice, which may differ in length from the text on screen
+     * ("kWh" said in words), and where each of its characters came from there.
+     */
+    class Spoken internal constructor(val text: String, private val origin: IntArray?) {
+        /** The offset in the text on screen of [offset] in [text]; a respelled word maps to its start. */
+        fun original(offset: Int): Int = origin?.get(offset.coerceIn(0, text.length)) ?: offset.coerceIn(0, text.length)
+    }
+
+    /** [text] as handed to the voice in [language] ([forSpeech]), with the way back to [text]'s offsets. */
+    fun spoken(text: String, language: String): Spoken = Spoken(forSpeech(text, language), null)
+
+    /**
+     * [text] with each range in [changes] replaced by its string (overlaps after the
+     * first are skipped), and the offsets back to [text].
+     */
+    internal fun respell(text: String, changes: List<Pair<IntRange, String>>): Spoken {
+        if (changes.isEmpty()) return Spoken(text, null)
+        val out = StringBuilder()
+        val origin = ArrayList<Int>(text.length + 1)
+        var at = 0
+        for ((range, with) in changes.sortedBy { it.first.first }) {
+            if (range.first < at) continue
+            for (i in at until range.first) { out.append(text[i]); origin += i }
+            for (c in with) { out.append(c); origin += range.first }
+            at = range.last + 1
+        }
+        for (i in at until text.length) { out.append(text[i]); origin += i }
+        origin += text.length
+        return Spoken(out.toString(), origin.toIntArray())
+    }
+
+    /**
      * The ")" of a list mark ("5) Am Ende", "b) dann", "iv) zuletzt") becomes a comma,
      * so the voice stops briefly after the number instead of running it into the text.
      * A ")" that closes an earlier "(" ("(siehe Seite 5) und") is left alone.

@@ -49,8 +49,17 @@ internal class SpeechAudio(context: Context, private val listener: Events) {
     /**
      * A piece of chunk [index] starting at character [from] of it; [text] is what the
      * engine reads, at voice [pitch] (1 = normal), followed by [pauseAfterMs] of silence.
+     * [original] turns an offset in [text] into one from [from] in the chunk, for text
+     * the voice gets respelled ("kWh" in words).
      */
-    class Part(val index: Int, val from: Int, val text: String, val pauseAfterMs: Long, val pitch: Float = 1f) {
+    class Part(
+        val index: Int,
+        val from: Int,
+        val text: String,
+        val pauseAfterMs: Long,
+        val pitch: Float = 1f,
+        val original: (Int) -> Int = { it },
+    ) {
         fun id(run: Int) = "$run:$index:$from"
     }
 
@@ -411,7 +420,7 @@ internal class SpeechAudio(context: Context, private val listener: Events) {
         }
         if (offset != lastOffset) {
             lastOffset = offset
-            events.at(run, part.index, part.from + offset.coerceAtMost(part.text.length))
+            events.at(run, part.index, part.from + part.original(offset.coerceAtMost(part.text.length)))
         }
     }
 
