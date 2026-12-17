@@ -7,6 +7,10 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Read aloud says energy units in words instead of spelling them: "KWh" is
+  "kilovatio hora" in Spanish, "kilowatt hour" in English, "Kilowattstunde" in German
+  (also MWh, GWh, TWh, and kW, MW, GW after a number; Spanish, English, German,
+  Italian, French, Portuguese and Dutch).
 - Read aloud says a drawn-out sound run into a word as the sound and then the word:
   "Awwwright" is read as "Aww-right", "Ohhhkay" as "Ohh-kay".
 - The Spanish voice says three-letter acronyms that read like a word ("PAC", "PIB",
