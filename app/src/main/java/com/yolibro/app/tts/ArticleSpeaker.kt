@@ -97,7 +97,9 @@ class ArticleSpeaker(
         }
 
         override fun ended(run: Int) {
-            if (run == session) finished()
+            // Off the main thread; under [control], so a pause pressed while the next
+            // chapter is being set up waits for it and then pauses that.
+            synchronized(control) { if (run == session) finished() }
         }
 
         override fun failed(run: Int, message: String) {
@@ -163,6 +165,16 @@ class ArticleSpeaker(
      */
     @Volatile var onFinished: (() -> Boolean)? = null
 
+    /**
+     * Held while reading starts, pauses, resumes, stops or moves on to the next chapter:
+     * those come from the main thread, the audio's end on a background one, and a book's
+     * start on another, and a pause in between was lost.
+     */
+    private val control = Any()
+
+    /** Where in its chunk reading starts while [Status.PREPARING] (for a pause then). */
+    private var startingAt = 0
+
     /** Bumped on every start/stop so callbacks from an older run are ignored. */
     @Volatile private var session = 0
 
@@ -199,6 +211,25 @@ class ArticleSpeaker(
         }
         val text = pieces.map { it.third }
         if (text.isEmpty()) return
+        synchronized(control) { start(all, pieces, articleId, title, language, pageUrl, sourceKey, contentKey, subtitle, displayTitle, startParagraph, startOffset) }
+    }
+
+    /** [play] once its text is cut into [pieces] of [all] (title first): under [control]. */
+    private fun start(
+        all: List<String>,
+        pieces: List<Triple<Int, Int, String>>,
+        articleId: Long,
+        title: String,
+        language: String?,
+        pageUrl: String?,
+        sourceKey: String?,
+        contentKey: String?,
+        subtitle: String?,
+        displayTitle: String?,
+        startParagraph: Int,
+        startOffset: Int,
+    ) {
+        val text = pieces.map { it.third }
         session++
         chunks = text
         chunkParagraph = pieces.map { it.first }.toIntArray()
@@ -235,6 +266,7 @@ class ArticleSpeaker(
             ),
             first, from,
         )
+        startingAt = from
         withEngine { speakFrom(first, from) }
     }
 
@@ -364,27 +396,39 @@ class ArticleSpeaker(
         }
     }
 
-    fun pause() {
+    /**
+     * Pauses, also while reading is still starting (the engine waking up, a new chapter
+     * being set up): the lock screen shows Pause then too, and ignoring it there left
+     * the player reading on as if Pause did nothing.
+     */
+    fun pause() = synchronized(control) {
         val s = _state.value
-        if (s.status != Status.SPEAKING) return
+        resumeOffset = when (s.status) {
+            Status.SPEAKING -> currentResumePoint(s.position)
+            Status.PREPARING -> {
+                pendingStart = null // the engine is still starting: don't begin when it's ready
+                startingAt
+            }
+            else -> return
+        }
         session++ // the stop below triggers callbacks we don't want to act on
         halt()
-        resumeOffset = currentResumePoint(s.position)
         _state.update { it.copy(status = Status.PAUSED) }
         releaseLater(RELEASE_PAUSED_MS)
     }
 
     /** Continues from the sentence (or word) that was interrupted. */
-    fun resume() {
+    fun resume() = synchronized(control) {
         val s = _state.value
         if (s.status != Status.PAUSED) return
         session++
         _state.update { it.copy(status = Status.PREPARING) }
         val offset = resumeOffset
+        startingAt = offset
         withEngine { speakFrom(s.position, offset) }
     }
 
-    fun stop() {
+    fun stop() = synchronized(control) {
         session++
         pendingStart = null
         halt()
@@ -516,8 +560,10 @@ class ArticleSpeaker(
                 )
                 tts?.setOnUtteranceProgressListener(listener)
                 updateVoices()
-                pendingStart?.invoke()
-                pendingStart = null
+                synchronized(control) {
+                    pendingStart?.invoke()
+                    pendingStart = null
+                }
             } else {
                 tts = null
                 pendingStart = null

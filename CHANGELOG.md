@@ -7,6 +7,10 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Pause on the lock screen (or headphones) works while reading is still starting,
+  just after Listen or Play, or as the next chapter begins: it used to be ignored,
+  or undone by the next chapter starting.
+
 - The Spanish and German voices say well-known Italian names the Italian way:
   "Giorgia" no longer sounds like "Jiorjia" (also Giuseppe, Luigi, Francesca, Puccini,
   Michelangelo and others).
