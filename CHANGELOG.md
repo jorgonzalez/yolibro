@@ -7,6 +7,9 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- The Spanish voice says three-letter acronyms that read like a word ("PAC", "PIB",
+  "NIF") instead of spelling them out; "USA", "VIH", "SOS" or "DGT" are still spelled.
+
 ## 0.6.5 - 2026-12-13 (build 126)
 
 - Times left over an hour no longer show "2 h 60 min"; they round up to "3 h 00 min".
