@@ -1,0 +1,3 @@
+- Lock-screen Pause works while reading is starting or moving to the next chapter.
+- No more lost first words after a chapter or part heading.
+- Read aloud: no pause after "U.S."; Spanish PAC said as a word; kWh and similar units said in words; Italian names said the Italian way in Spanish and German; "Awwwright" read as "Aww-right".
