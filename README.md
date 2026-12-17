@@ -33,12 +33,12 @@ It is built on the read-aloud and reader code of
 
 ## Download
 
-**[yolibro-0.6.5.apk](https://github.com/jorgonzalez/yolibro/raw/main/releases/yolibro-0.6.5.apk)**
+**[yolibro-0.6.6.apk](https://github.com/jorgonzalez/yolibro/raw/main/releases/yolibro-0.6.6.apk)**
 (Android 8.0 or newer). Open it on the phone and allow installing from that source
 when asked. What's in each version: [CHANGELOG.md](CHANGELOG.md). All versions are
 in [releases/](releases/).
 
-SHA-256 of yolibro-0.6.5.apk: `bb6257dfd28c21cc9f272fe15e6a1938f6e7e35e6d4193115f4a5233c7e7e6b3`
+SHA-256 of yolibro-0.6.6.apk: `9062d9458e6c74282826a579c5296b230954c57eb7010c710f16bd374d74e8f5`
 
 ### Voices
 
@@ -60,7 +60,7 @@ close it and open it again.
 
 ## Current state
 
-This is in version 0.6.5:
+This is in version 0.6.6:
 
 - Options: book text size, page (dark, sepia, light), font (sans, serif) and line spacing,
   with a live preview; the read-aloud languages
@@ -117,8 +117,11 @@ This is in version 0.6.5:
   Blanks and lines drawn with underscores ("____") are never read, nor "[...]" marks
   of cut text. Words in capitals are said as words when they can be (NATO, shouted
   lines like Death's in Good Omens) and spelled when they can't (HTML, USA); in Spanish,
-  FAI and JONS are said as words too; no pause after initials ("A. J. Crowley"); a short
-  pause after list marks ("5) Am Ende").
+  FAI, JONS and PAC are said as words too; no pause after initials ("A. J. Crowley") or
+  after "U.S." when the sentence goes on; a short pause after list marks ("5) Am Ende").
+  Energy units are said in words ("kWh": "kilovatio hora", "kilowatt hour"); the Spanish
+  and German voices say well-known Italian names the Italian way (Giorgia, Puccini); a
+  drawn-out "Awwwright" is read as "Aww-right".
 - Progress bar (chapter or book) in the reader and on the lock screen, with the time
   left while listening; drag it to move. When it measures the chapter, a second bar
   at the very bottom shows the whole book (can be turned off in Options).
