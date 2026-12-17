@@ -9,6 +9,9 @@ Every build records its commit id; both show under About in Options.
 
 - Read aloud no longer pauses after "U.S.", "a.m." or "..." when the sentence
   goes on in lowercase ("the U.S. government"): only a capital starts a new sentence.
+- Read aloud no longer drops the first words after a heading when it moves on to the
+  next chapter or part by itself ("I think," in Good Omens): the audio is now kept fed
+  on its own thread, so a busy screen can't make it run dry.
 
 ## 0.6.5 - 2026-12-13 (build 126)
 
