@@ -641,9 +641,9 @@ class ArticleSpeaker(
     /**
      * [runs] as parts for the engine, blank ones left out (their pause goes to the part
      * before). Quotes are read a little higher ([QUOTE_PITCH]), with a short pause
-     * ([QUOTE_PAUSE_MS]) after them. Before them only [QUOTE_LEAD_MS] (less than
-     * between other pieces): the engine already ends the text before a quote with a
-     * little silence, and more sounded too long.
+     * ([QUOTE_PAUSE_MS]) after them. Inside a paragraph, the pauses around a quote are
+     * set as a whole ([SpeechText.quoteGap]), the voice's own silence included: it
+     * varies with the punctuation (almost none after "?»."), so the pauses did too.
      */
     private fun withQuoteVoice(runs: List<Run>): List<SpeechAudio.Part> {
         val kept = mutableListOf<Run>()
@@ -662,7 +662,9 @@ class ArticleSpeaker(
                 pauseAfterMs = maxOf(r.pauseMs, quotePause),
                 pitch = if (r.quoted) QUOTE_PITCH else 1f,
                 original = r.spoken::original,
-                leastSilenceMs = if (r.quoted) QUOTE_LEAD_MS else null,
+                gapBeforeMs = kept.getOrNull(k - 1)?.let { p ->
+                    SpeechText.quoteGap(p.quoted, p.spoken.text, p.pauseMs, r.quoted)
+                },
             )
         }
     }
@@ -702,8 +704,6 @@ class ArticleSpeaker(
         const val QUOTE_PITCH = 1.2f
         /** Silence after a quote, in ms. */
         const val QUOTE_PAUSE_MS = 200L
-        /** The least silence before a quote, in ms (120 between other pieces sounded a little long). */
-        const val QUOTE_LEAD_MS = 60L
         const val KEY_LANG_PREFIX = "lang:"
     }
 
