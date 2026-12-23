@@ -7,6 +7,10 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Quotes in a higher voice: the pauses around a quote are always the same length
+  (a little longer than before, more after a quote that ends a sentence); they
+  changed with the punctuation, and "¿Y si llueve?»." ran into the next words.
+
 - The Spanish voice no longer says "hachazos" or "hacha" with a "j" sound ("jachazos"):
   their h is silent. "Hachís" is still said with it, as it should be.
 

@@ -377,6 +377,27 @@ object SpeechText {
         return out
     }
 
+    /**
+     * The whole pause, in ms, between a piece and the next when one of them is a quote
+     * and they're in the same paragraph (the piece before has no pause of its own,
+     * [beforePauseMs] 0): [QUOTE_GAP_BEFORE_MS] before a quote, after one
+     * [QUOTE_GAP_AFTER_SENTENCE_MS] if it ends a sentence («¿Y si llueve?».) or
+     * [QUOTE_GAP_AFTER_MS] if the sentence goes on (“el Breve” porque). Null otherwise.
+     */
+    fun quoteGap(beforeQuoted: Boolean, beforeText: String, beforePauseMs: Long, quoted: Boolean): Long? = when {
+        beforePauseMs > 0 || beforeQuoted == quoted -> null
+        quoted -> QUOTE_GAP_BEFORE_MS
+        QUOTE_ENDS_SENTENCE.containsMatchIn(beforeText) -> QUOTE_GAP_AFTER_SENTENCE_MS
+        else -> QUOTE_GAP_AFTER_MS
+    }
+
+    const val QUOTE_GAP_BEFORE_MS = 450L
+    const val QUOTE_GAP_AFTER_SENTENCE_MS = 620L
+    const val QUOTE_GAP_AFTER_MS = 470L
+
+    /** A quote ending its sentence: . ? ! … before or after the closing mark ("pronto».", "llueve?»"). */
+    private val QUOTE_ENDS_SENTENCE = Regex("(?:[.?!…][»”\"’)]*|[»”\"’)]+[.?!…])\\s*$")
+
     /** A place in a list of chunks: chunk index and character offset in it. */
     data class Spot(val chunk: Int, val offset: Int)
 
