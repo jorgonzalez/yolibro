@@ -7,6 +7,9 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- The Spanish voice no longer says "hachazos" or "hacha" with a "j" sound ("jachazos"):
+  their h is silent. "Hachís" is still said with it, as it should be.
+
 ## 0.6.6 - 2026-12-17 (build 127)
 
 - Pause on the lock screen (or headphones) works while reading is still starting,
