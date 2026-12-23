@@ -50,7 +50,8 @@ internal class SpeechAudio(context: Context, private val listener: Events) {
      * A piece of chunk [index] starting at character [from] of it; [text] is what the
      * engine reads, at voice [pitch] (1 = normal), followed by [pauseAfterMs] of silence.
      * [original] turns an offset in [text] into one from [from] in the chunk, for text
-     * the voice gets respelled ("kWh" in words).
+     * the voice gets respelled ("kWh" in words). [leastSilenceMs]: the least silence
+     * before it (after the piece before), [MIN_SILENCE_MS] unless given.
      */
     class Part(
         val index: Int,
@@ -59,6 +60,7 @@ internal class SpeechAudio(context: Context, private val listener: Events) {
         val pauseAfterMs: Long,
         val pitch: Float = 1f,
         val original: (Int) -> Int = { it },
+        val leastSilenceMs: Long? = null,
     ) {
         fun id(run: Int) = "$run:$index:$from"
     }
@@ -226,7 +228,7 @@ internal class SpeechAudio(context: Context, private val listener: Events) {
             if (run != latest) return
             val k = requested++
             val part = parts[k]
-            val silence = if (k == 0) LEAD_IN_MS else parts[k - 1].pauseAfterMs.coerceAtLeast(MIN_SILENCE_MS)
+            val silence = if (k == 0) LEAD_IN_MS else parts[k - 1].pauseAfterMs.coerceAtLeast(part.leastSilenceMs ?: MIN_SILENCE_MS)
             val a = Audio(File(dir, "$run-$k.wav"), silence)
             audio[k] = a
             byId[part.id(run)] = k

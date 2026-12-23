@@ -7,6 +7,8 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Quotes in a higher voice: a slightly shorter pause before a quote.
+
 - The Spanish voice no longer says "hachazos" or "hacha" with a "j" sound ("jachazos"):
   their h is silent. "Hachís" is still said with it, as it should be.
 
