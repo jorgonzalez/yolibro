@@ -391,9 +391,9 @@ object SpeechText {
         else -> QUOTE_GAP_AFTER_MS
     }
 
-    const val QUOTE_GAP_BEFORE_MS = 380L
-    const val QUOTE_GAP_AFTER_SENTENCE_MS = 550L
-    const val QUOTE_GAP_AFTER_MS = 400L
+    const val QUOTE_GAP_BEFORE_MS = 450L
+    const val QUOTE_GAP_AFTER_SENTENCE_MS = 620L
+    const val QUOTE_GAP_AFTER_MS = 470L
 
     /** A quote ending its sentence: . ? ! … before or after the closing mark ("pronto».", "llueve?»"). */
     private val QUOTE_ENDS_SENTENCE = Regex("(?:[.?!…][»”\"’)]*|[»”\"’)]+[.?!…])\\s*$")
