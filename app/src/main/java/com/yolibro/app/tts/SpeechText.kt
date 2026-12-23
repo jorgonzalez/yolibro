@@ -93,11 +93,30 @@ object SpeechText {
 
     /**
      * [text] as handed to the voice in [language] ([forSpeech]), with energy units said
-     * in words ([unitWords]) and Italian names spelled the way they sound
-     * ([ItalianNames]), and the way back to [text]'s offsets.
+     * in words ([unitWords]), Italian names spelled the way they sound
+     * ([ItalianNames]) and the silent h of Spanish "hacha" left out ([spanishSilentH]),
+     * and the way back to [text]'s offsets.
      */
     fun spoken(text: String, language: String): Spoken =
-        respell(forSpeech(text, language), unitWords(text, language) + ItalianNames.respellings(text, language))
+        respell(
+            forSpeech(text, language),
+            unitWords(text, language) + ItalianNames.respellings(text, language) + spanishSilentH(text, language),
+        )
+
+    /**
+     * Words starting with "hach" ("hacha", "hachazos"), whose h the Spanish voice says
+     * like a j ("jachazos"), as it rightly does in "hachís". Not "hachís" and its forms.
+     */
+    private val SPANISH_HACH = Regex("(?<![\\p{L}\\p{N}])[Hh](?=[Aa][Cc][Hh])(?![Aa][Cc][Hh][IiÍí][Ss])(?=\\p{L}+(?![\\p{L}\\p{N}]))")
+
+    /** For a Spanish voice, the silent h of [SPANISH_HACH] left out ("Hachazos" → "Achazos"), as ranges of [text]. */
+    private fun spanishSilentH(text: String, language: String): List<Pair<IntRange, String>> {
+        if (language.substringBefore('-') != "es") return emptyList()
+        return SPANISH_HACH.findAll(text).map { m ->
+            val next = text[m.range.first + 1]
+            (m.range.first..m.range.first + 1) to if (m.value == "H") next.uppercase() else next.toString()
+        }.toList()
+    }
 
     /** kWh, MWh, GWh, TWh (any case of k, w, h); kW, MW, GW only after a number. */
     private val ENERGY_UNIT = Regex("(?<![\\p{L}\\p{N}])([kKMGT])([wW][hH]|W)(?![\\p{L}\\p{N}])")
