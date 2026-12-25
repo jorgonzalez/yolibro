@@ -7,6 +7,10 @@ Every build records its commit id; both show under About in Options.
 
 ## Unreleased
 
+- Read aloud no longer pauses after less common Spanish titles such as "Dña.",
+  "Excmo." or "Gral.", and the Spanish voice says titles in full ("la Sra. García"
+  → "la señora García", "doctor", "usted"...).
+
 - Quotes in a higher voice: the pauses around a quote are always the same length
   (a little longer than before, more after a quote that ends a sentence); they
   changed with the punctuation, and "¿Y si llueve?»." ran into the next words.
