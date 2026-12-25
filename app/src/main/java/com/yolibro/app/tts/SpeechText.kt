@@ -22,6 +22,22 @@ object SpeechText {
     private val INITIAL_DOT = Regex("(?<=(?:^|[\\s“\"«(])\\p{Lu})\\.(?=\\s+\\p{Lu})")
 
     /**
+     * Spanish titles before a name, written short, and said in full for a Spanish voice
+     * ("la Sra. García" → "la señora García"), so there's no pause at their dot.
+     */
+    private val SPANISH_TITLES = mapOf(
+        "Sr" to "señor", "Sra" to "señora", "Srta" to "señorita", "Sres" to "señores",
+        "Srs" to "señores", "Sras" to "señoras", "Dr" to "doctor", "Dra" to "doctora",
+        "Dres" to "doctores", "Dña" to "doña", "Ud" to "usted", "Uds" to "ustedes",
+        "Vd" to "usted", "Vds" to "ustedes", "Prof" to "profesor", "Profa" to "profesora",
+        "Excmo" to "excelentísimo", "Excma" to "excelentísima", "Ilmo" to "ilustrísimo",
+        "Ilma" to "ilustrísima", "Gral" to "general", "Pdte" to "presidente", "Pdta" to "presidenta",
+    )
+
+    /** A Spanish title and its dot, before a space. */
+    private val SPANISH_TITLE = Regex("(?<![\\p{L}\\p{N}])(${SPANISH_TITLES.keys.joinToString("|")})\\.(?=\\s)")
+
+    /**
      * Titles and similar abbreviations whose full stop doesn't end a sentence ("Mr.
      * Deckard", "la Sra. Pérez"), in the read-aloud languages' most common forms.
      */
@@ -29,7 +45,7 @@ object SpeechText {
         "mr", "mrs", "ms", "mx", "dr", "prof", "rev", "sgt", "capt", "lt", "col", "gen", "gov",
         "sen", "rep", "st", "mt", "messrs", "jr", "sr", "sra", "srta", "sres", "dra", "ud", "uds",
         "mme", "mlle", "hr", "fr", "frau",
-    )
+    ) + SPANISH_TITLES.keys.map { it.lowercase() }
 
     /** Whether the full stop just before [at] in [text] belongs to a title ("Mr."). */
     private fun afterTitle(text: String, at: Int): Boolean {
@@ -94,14 +110,34 @@ object SpeechText {
     /**
      * [text] as handed to the voice in [language] ([forSpeech]), with energy units said
      * in words ([unitWords]), Italian names spelled the way they sound
-     * ([ItalianNames]) and the silent h of Spanish "hacha" left out ([spanishSilentH]),
+     * ([ItalianNames]), the silent h of Spanish "hacha" left out ([spanishSilentH]) and
+     * Spanish titles said in full ([spanishTitles]),
      * and the way back to [text]'s offsets.
      */
     fun spoken(text: String, language: String): Spoken =
         respell(
             forSpeech(text, language),
-            unitWords(text, language) + ItalianNames.respellings(text, language) + spanishSilentH(text, language),
+            unitWords(text, language) + ItalianNames.respellings(text, language) + spanishSilentH(text, language) +
+                spanishTitles(text, language),
         )
+
+    /**
+     * For a Spanish voice, [SPANISH_TITLES] said in full, as ranges of [text]: "Sra." →
+     * "señora", "Señora" at the start of a sentence. A title at the very end of [text] stays.
+     */
+    private fun spanishTitles(text: String, language: String): List<Pair<IntRange, String>> {
+        if (language.substringBefore('-') != "es") return emptyList()
+        return SPANISH_TITLE.findAll(text).map { m ->
+            val full = SPANISH_TITLES.getValue(m.groupValues[1])
+            m.range to if (startsSentence(text, m.range.first)) full.replaceFirstChar { it.uppercaseChar() } else full
+        }.toList()
+    }
+
+    /** Whether [at] starts a sentence of [text]: nothing, or only spaces after . ! ? … or a quote, before it. */
+    private fun startsSentence(text: String, at: Int): Boolean {
+        val before = text.substring(0, at).trimEnd()
+        return before.isEmpty() || before.last() in ".!?…»”\"¿¡«“"
+    }
 
     /**
      * Words starting with "hach" ("hacha", "hachazos"), whose h the Spanish voice says
